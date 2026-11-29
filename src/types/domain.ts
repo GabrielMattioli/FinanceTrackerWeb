@@ -52,7 +52,7 @@ export interface UserSettings {
   baseCurrency: string;
   initialBalance: number;
   expectedMonthlyIncome: number | null;
-  has_seen_onboarding: boolean;
+  hasSeenOnboarding: boolean;
 }
 
 export interface SettingsPatch {

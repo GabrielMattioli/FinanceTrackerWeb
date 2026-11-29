@@ -1,20 +1,8 @@
-import type { PostgrestError, User } from '@supabase/supabase-js';
-import { supabase } from '../supabaseClient';
+import type { PostgrestError } from '@supabase/supabase-js';
 
 export const checkError = <T>(error: PostgrestError | null, data: T): T => {
   if (error) throw error;
   return data;
-};
-
-export const getAuthenticatedUser = async (): Promise<User> => {
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error) throw error;
-  if (!user) {
-    const authError = new Error('Usuário não autenticado');
-    authError.name = 'AuthError';
-    throw authError;
-  }
-  return user;
 };
 
 const POSTGREST_PAGE_SIZE = 1000;

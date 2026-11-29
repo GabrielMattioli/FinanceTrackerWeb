@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from 'react';
 import { Database, Info, Coins } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useSettings } from '../context/SettingsContext';
+import { useSettings } from '../hooks/useSettings';
 import { useTheme, type ThemePreference } from '../context/ThemeContext';
 
 export default function SettingsPage() {

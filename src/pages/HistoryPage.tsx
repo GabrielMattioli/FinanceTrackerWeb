@@ -6,7 +6,8 @@ import { MonthBar, YearSelector } from '../components/MonthYearSelector';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useTransactionActions } from '../hooks/useTransactionActions';
-import { useSettings } from '../context/SettingsContext';
+import { useSettings } from '../hooks/useSettings';
+import { clampMonth, oneOf, parseIntOr } from '../utils/searchParams';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { TransactionTable } from '../components/transactions/TransactionTable';
 import { Pagination } from '../components/transactions/Pagination';
@@ -14,7 +15,7 @@ import { BulkActionBar } from '../components/transactions/BulkActionBar';
 import { CategorySelect } from '../components/transactions/CategorySelect';
 import { DeleteAction, IconAction, IgnoreToggleAction } from '../components/transactions/RowActions';
 import { useCategories } from '../hooks/queries/useCategoryQueries';
-import { useHistoryTransactions, useUncategorizeTransaction } from '../hooks/queries/useTransactionQueries';
+import { useHistoryTransactions } from '../hooks/queries/useTransactionQueries';
 import type {
   GetHistoryParams,
   SortDirection,
@@ -38,22 +39,13 @@ interface HistoryFilters {
   page: number;
 }
 
-function oneOf<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
-  return allowed.includes(value as T) ? (value as T) : fallback;
-}
-
-function parseIntOr(value: string | null, fallback: number): number {
-  const parsed = value === null ? Number.NaN : Number.parseInt(value, 10);
-  return Number.isNaN(parsed) ? fallback : parsed;
-}
-
 /** The URL is the single source of truth, so links and the back button keep every filter. */
 function parseFilters(params: URLSearchParams, now: Date): HistoryFilters {
   const rawMonth = params.get('month');
   const month =
     rawMonth === 'all' || rawMonth === ''
       ? null
-      : Math.min(12, Math.max(1, parseIntOr(rawMonth, now.getMonth() + 1)));
+      : clampMonth(parseIntOr(rawMonth, now.getMonth() + 1));
 
   return {
     year: parseIntOr(params.get('year'), now.getFullYear()),
@@ -104,7 +96,6 @@ export default function HistoryPage() {
 
   const { data: historyPage, isPending: loading, isError } = useHistoryTransactions(queryParams);
   const { data: categories = [] } = useCategories();
-  const uncategorizeMutation = useUncategorizeTransaction();
 
   useEffect(() => {
     if (isError) toast.error('Erro ao carregar histórico.');
@@ -127,15 +118,6 @@ export default function HistoryPage() {
         ? { sortOrder: filters.sortOrder === 'desc' ? 'asc' : 'desc' }
         : { sortBy: column, sortOrder: 'desc' }
     );
-  };
-
-  const handleUncategorize = async (id: string) => {
-    try {
-      await uncategorizeMutation.mutateAsync(id);
-      toast.success('Transação movida para Pendentes.');
-    } catch {
-      toast.error('Erro ao descategorizar.');
-    }
   };
 
   const periodLabel = filters.month === null ? `em ${filters.year}` : 'no mês selecionado';
@@ -244,7 +226,7 @@ export default function HistoryPage() {
         renderActions={(tx) => (
           <>
             <IgnoreToggleAction tx={tx} onToggle={(t) => void actions.toggleIgnore(t)} />
-            <IconAction label={`Mover ${tx.description} para Pendentes`} title="Mover para Pendentes" onClick={() => void handleUncategorize(tx.id)}>
+            <IconAction label={`Mover ${tx.description} para Pendentes`} title="Mover para Pendentes" onClick={() => void actions.moveToPending(tx.id)}>
               <RotateCcw size={13} />
             </IconAction>
             <DeleteAction tx={tx} onDelete={actions.requestDelete} />

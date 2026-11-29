@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
-import { formatAmount, formatDate } from '../../utils/formatters';
+import { formatDate } from '../../utils/formatters';
+import { SignedAmount } from '../ui/SignedAmount';
 import type { Transaction } from '../../types/domain';
 import type { SortDirection, TransactionSortBy } from '../../api/transactions';
 
@@ -145,7 +146,7 @@ export function TransactionTable({
                   </td>
                   {renderCategory && <td data-label="Categoria">{renderCategory(tx)}</td>}
                   <td data-label="Valor" className={`tx-amount ${tx.ignore_in_reports ? 'is-ignored' : ''}`}>
-                    {formatAmount(tx.amount, baseCurrency)}
+                    <SignedAmount amount={tx.amount} currency={baseCurrency} />
                   </td>
                   <td data-label="Ações">
                     <div className="row-actions">{renderActions(tx)}</div>

@@ -1,12 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
-  bulkCategorize,
   bulkDelete,
-  categorizeOne,
+  countPending,
   getHistory,
   getPending,
+  setTransactionsCategory,
   toggleIgnoreInReports,
-  uncategorizeOne,
   type GetHistoryParams,
   type GetPendingParams,
 } from '../../api/transactions';
@@ -30,10 +29,7 @@ export function usePendingTransactions(params: GetPendingParams = { page: 0, siz
 export function usePendingCount() {
   return useQuery({
     queryKey: queryKeys.transactions.pendingCount,
-    queryFn: async () => {
-      const res = await getPending({ page: 0, size: 1 });
-      return res.totalElements;
-    },
+    queryFn: countPending,
   });
 }
 
@@ -45,28 +41,12 @@ export function useHistoryTransactions(params: GetHistoryParams) {
   });
 }
 
-export function useCategorizeTransaction() {
+/** Categorize one or many transactions; categoryId null moves them back to Pending. */
+export function useSetTransactionsCategory() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, categoryId }: { id: string; categoryId: string }) =>
-      categorizeOne(id, categoryId),
-    onSuccess: () => invalidateTransactionRelatedQueries(qc),
-  });
-}
-
-export function useUncategorizeTransaction() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => uncategorizeOne(id),
-    onSuccess: () => invalidateTransactionRelatedQueries(qc),
-  });
-}
-
-export function useBulkCategorize() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ ids, categoryId }: { ids: string[]; categoryId: string }) =>
-      bulkCategorize(ids, categoryId),
+    mutationFn: ({ ids, categoryId }: { ids: readonly string[]; categoryId: string | null }) =>
+      setTransactionsCategory(ids, categoryId),
     onSuccess: () => invalidateTransactionRelatedQueries(qc),
   });
 }
@@ -74,7 +54,7 @@ export function useBulkCategorize() {
 export function useBulkDeleteTransactions() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (ids: string[]) => bulkDelete(ids),
+    mutationFn: (ids: readonly string[]) => bulkDelete(ids),
     onSuccess: () => invalidateTransactionRelatedQueries(qc),
   });
 }
@@ -82,8 +62,7 @@ export function useBulkDeleteTransactions() {
 export function useToggleIgnoreTransaction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ignore }: { id: string; ignore: boolean }) =>
-      toggleIgnoreInReports(id, ignore),
+    mutationFn: ({ id, ignore }: { id: string; ignore: boolean }) => toggleIgnoreInReports(id, ignore),
     onSuccess: () => invalidateTransactionRelatedQueries(qc),
   });
 }

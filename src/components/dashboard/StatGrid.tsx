@@ -1,5 +1,5 @@
 import { TrendingUp, TrendingDown } from 'lucide-react';
-import { formatCurrencyValue } from '../../utils/formatters';
+import { formatMoney } from '../../utils/formatters';
 import type { DashboardData } from '../../types/dashboard';
 
 interface TrendInfo {
@@ -57,7 +57,7 @@ function StatCard({ label, value, type, baseCurrency, trend = null, comparisonLa
             <div className="stat-icon">{icon}</div>
             <div className="stat-info">
                 <div className="stat-label">{label}</div>
-                <div className="stat-value">{formatCurrencyValue(value, baseCurrency)}</div>
+                <div className="stat-value">{formatMoney(value, baseCurrency)}</div>
                 <TrendBadge trend={trend} comparisonLabel={comparisonLabel} />
                 {note && <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 4 }}>{note}</div>}
             </div>

@@ -1,6 +1,6 @@
 import { supabase } from '../supabaseClient';
-import { checkError } from './common';
 import { escapeLikePattern } from '../utils/sql';
+import { monthRange } from '../utils/date';
 import type { Transaction } from '../types/domain';
 
 export type TransactionTypeFilter = 'all' | 'income' | 'expense';
@@ -27,6 +27,14 @@ export interface GetHistoryParams {
   size?: number;
 }
 
+export interface TransactionPage {
+  content: Transaction[];
+  totalElements: number;
+  totalPages: number;
+}
+
+const DEFAULT_PAGE_SIZE = 100;
+
 const createTransactionQuery = (sortBy: TransactionSortBy = 'date', sortOrder: SortDirection = 'desc') =>
   supabase
     .from('transactions')
@@ -34,24 +42,14 @@ const createTransactionQuery = (sortBy: TransactionSortBy = 'date', sortOrder: S
     .order(sortBy, { ascending: sortOrder === 'asc' })
     .order('id', { ascending: false });
 
-export const getPending = async (
-  pageOrParams: number | GetPendingParams = 0,
-  sizeArg: number = 100
-) => {
-  const params: GetPendingParams =
-    typeof pageOrParams === 'number'
-      ? { page: pageOrParams, size: sizeArg }
-      : pageOrParams;
+type TransactionQuery = ReturnType<typeof createTransactionQuery>;
 
-  const page = params.page ?? 0;
-  const size = params.size ?? 100;
+const withSearch = (query: TransactionQuery, search?: string) => {
+  const term = search?.trim();
+  return term ? query.ilike('description', `%${escapeLikePattern(term)}%`) : query;
+};
 
-  let query = createTransactionQuery().is('category_id', null);
-
-  if (params.search?.trim()) {
-    query = query.ilike('description', `%${escapeLikePattern(params.search.trim())}%`);
-  }
-
+async function fetchPage(query: TransactionQuery, page = 0, size = DEFAULT_PAGE_SIZE): Promise<TransactionPage> {
   const { data, error, count } = await query.range(page * size, (page + 1) * size - 1);
   if (error) throw error;
 
@@ -61,28 +59,32 @@ export const getPending = async (
     totalElements,
     totalPages: Math.ceil(totalElements / size),
   };
+}
+
+export const getPending = (params: GetPendingParams = {}) =>
+  fetchPage(withSearch(createTransactionQuery().is('category_id', null), params.search), params.page, params.size);
+
+/** Number of uncategorized transactions, without downloading any rows. */
+export const countPending = async (): Promise<number> => {
+  const { count, error } = await supabase
+    .from('transactions')
+    .select('id', { count: 'exact', head: true })
+    .is('category_id', null);
+  if (error) throw error;
+  return count ?? 0;
 };
 
-export const getHistory = async (params: GetHistoryParams = {}) => {
-  const sortBy = params.sortBy ?? 'date';
-  const sortOrder = params.sortOrder ?? 'desc';
-  let query = createTransactionQuery(sortBy, sortOrder).not('category_id', 'is', null);
+export const getHistory = (params: GetHistoryParams = {}) => {
+  let query = createTransactionQuery(params.sortBy, params.sortOrder).not('category_id', 'is', null);
 
-  if (params.month && params.year) {
-    const startDate = `${params.year}-${String(params.month).padStart(2, '0')}-01`;
-    const daysInMonth = new Date(params.year, params.month, 0).getDate();
-    const endDate = `${params.year}-${String(params.month).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
-    query = query.gte('date', startDate).lte('date', endDate);
-  } else if (params.year) {
-    const startDate = `${params.year}-01-01`;
-    const endDate = `${params.year}-12-31`;
-    query = query.gte('date', startDate).lte('date', endDate);
+  if (params.year) {
+    const range = params.month
+      ? monthRange(params.year, params.month)
+      : { start: `${params.year}-01-01`, end: `${params.year}-12-31` };
+    query = query.gte('date', range.start).lte('date', range.end);
   }
   if (params.categoryId) {
     query = query.eq('category_id', params.categoryId);
-  }
-  if (params.search?.trim()) {
-    query = query.ilike('description', `%${escapeLikePattern(params.search.trim())}%`);
   }
   if (params.type === 'income') {
     query = query.gte('amount', 0);
@@ -95,69 +97,21 @@ export const getHistory = async (params: GetHistoryParams = {}) => {
     query = query.or('ignore_in_reports.is.null,ignore_in_reports.eq.false');
   }
 
-  const page = params.page ?? 0;
-  const size = params.size ?? 100;
-  query = query.range(page * size, (page + 1) * size - 1);
-
-  const { data, error, count } = await query;
-  if (error) throw error;
-
-  const totalElements = count ?? 0;
-  return {
-    content: data.map((tx): Transaction => ({ ...tx, category: tx.categories })),
-    totalElements,
-    totalPages: Math.ceil(totalElements / size),
-  };
+  return fetchPage(withSearch(query, params.search), params.page, params.size);
 };
 
-export const categorizeOne = async (id: string, categoryId: string) => {
-  const { data, error } = await supabase
-    .from('transactions')
-    .update({ category_id: categoryId })
-    .eq('id', id)
-    .select()
-    .single();
-  const result = checkError(error, data);
-  return result;
-};
-
-export const uncategorizeOne = async (id: string) => {
-  const { data, error } = await supabase
-    .from('transactions')
-    .update({ category_id: null })
-    .eq('id', id)
-    .select()
-    .single();
-  const result = checkError(error, data);
-  return result;
-};
-
-export const bulkCategorize = async (transactionIds: string[], categoryId: string) => {
-  const { data, error } = await supabase
-    .from('transactions')
-    .update({ category_id: categoryId })
-    .in('id', transactionIds)
-    .select();
-  const result = checkError(error, data);
-  return result;
-};
-
-export const bulkDelete = async (transactionIds: string[]): Promise<void> => {
-  const { error } = await supabase.from('transactions').delete().in('id', transactionIds);
+/** Sets (or, with null, clears) the category of one or more transactions. */
+export const setTransactionsCategory = async (ids: readonly string[], categoryId: string | null): Promise<void> => {
+  const { error } = await supabase.from('transactions').update({ category_id: categoryId }).in('id', [...ids]);
   if (error) throw error;
 };
 
-export const toggleIgnoreInReports = async (id: string, ignore: boolean) => {
-  const { data, error } = await supabase
-    .from('transactions')
-    .update({ ignore_in_reports: ignore })
-    .eq('id', id)
-    .select()
-    .maybeSingle();
+export const bulkDelete = async (transactionIds: readonly string[]): Promise<void> => {
+  const { error } = await supabase.from('transactions').delete().in('id', [...transactionIds]);
+  if (error) throw error;
+};
 
-  if (error) {
-    console.error('toggleIgnoreInReports error:', error);
-    throw error;
-  }
-  return data;
+export const toggleIgnoreInReports = async (id: string, ignore: boolean): Promise<void> => {
+  const { error } = await supabase.from('transactions').update({ ignore_in_reports: ignore }).eq('id', id);
+  if (error) throw error;
 };

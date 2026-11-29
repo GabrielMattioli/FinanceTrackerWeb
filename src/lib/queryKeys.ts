@@ -22,7 +22,6 @@ export const queryKeys = {
     all: ['categoryRules'] as const,
   },
   settings: {
-    all: ['settings'] as const,
     byUser: (userId: string) => ['settings', userId] as const,
   },
 } as const;

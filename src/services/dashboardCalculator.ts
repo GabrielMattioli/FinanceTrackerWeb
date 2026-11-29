@@ -1,5 +1,5 @@
 import type { DashboardData, FixedExpense } from '../types/dashboard';
-import { toCategoryKind, type TransactionRow, type YearlyMonthSummary } from '../types/domain';
+import { toCategoryKind, type CategoryKind, type TransactionRow, type YearlyMonthSummary } from '../types/domain';
 import { fromCents, roundCurrency, toCents } from '../utils/money';
 
 export interface DashboardCategoryJoin {
@@ -46,6 +46,44 @@ export interface MonthlySummaryRow {
   has_data: boolean | null;
 }
 
+const DEFAULT_CATEGORY_COLOR = '#6366f1';
+
+/** Where a transaction's money goes in the month totals. */
+type Flow = 'income' | 'expense' | 'savings';
+
+interface FlowTotals {
+  incomeCents: number;
+  expenseCents: number;
+  savedCents: number;
+}
+
+/**
+ * - savings categories: deposits (negative) add to "saved", withdrawals subtract;
+ * - money in (>= 0) without a category or in an income category: income;
+ * - everything else is spending; a positive amount in a spending category is a
+ *   refund and reduces the expense.
+ */
+export function classifyFlow(amountCents: number, kind: CategoryKind | null): Flow {
+  if (kind === 'savings') return 'savings';
+  if (amountCents >= 0 && (kind === null || kind === 'income')) return 'income';
+  return 'expense';
+}
+
+function addFlow(totals: FlowTotals, flow: Flow, amountCents: number): void {
+  if (flow === 'income') totals.incomeCents += amountCents;
+  else if (flow === 'expense') totals.expenseCents -= amountCents;
+  else totals.savedCents -= amountCents;
+}
+
+function getOrCreate<K, V>(map: Map<K, V>, key: K, create: () => V): V {
+  let value = map.get(key);
+  if (value === undefined) {
+    value = create();
+    map.set(key, value);
+  }
+  return value;
+}
+
 export function computeDashboardMetrics(params: ComputeDashboardParams): DashboardData {
   const {
     transactions,
@@ -63,153 +101,79 @@ export function computeDashboardMetrics(params: ComputeDashboardParams): Dashboa
 
   const previousMonthBalanceCents = toCents(Number(previousMonthBalance) || 0);
 
-  let totalIncomeCents = 0;
-  let totalExpenseCents = 0;
-  let totalSavedCents = 0;
+  const current: FlowTotals = { incomeCents: 0, expenseCents: 0, savedCents: 0 };
+  const previous: FlowTotals = { incomeCents: 0, expenseCents: 0, savedCents: 0 };
   let uncategorizedCents = 0;
-
-  let prevMonthIncomeCents = 0;
-  let prevMonthExpenseCents = 0;
-  let prevMonthSavedCents = 0;
 
   const categoryMap = new Map<string, { id: string; name: string; color: string; totalCents: number }>();
   const dailyMap = new Map<number, { day: number; totalCents: number; transactions: TransactionRow[] }>();
   const prevMonthDailyMap = new Map<number, { day: number; totalCents: number }>();
   const essentialCatHistory = new Map<
     string,
-    {
-      lastMonthCents: number;
-      currentSpentCents: number;
-      name: string;
-      color: string;
-    }
+    { lastMonthCents: number; currentSpentCents: number; name: string; color: string }
   >();
 
-  for (const category of essentialCategories) {
-    essentialCatHistory.set(category.id, {
+  const essentialEntry = (cat: { id: string; name: string; color: string | null }) =>
+    getOrCreate(essentialCatHistory, cat.id, () => ({
       lastMonthCents: 0,
       currentSpentCents: 0,
-      name: category.name,
-      color: category.color || '#6366f1',
-    });
+      name: cat.name,
+      color: cat.color || DEFAULT_CATEGORY_COLOR,
+    }));
+
+  for (const category of essentialCategories) {
+    essentialEntry(category);
   }
 
   for (const tx of transactions) {
     if (tx.ignore_in_reports) continue;
 
     const amountCents = toCents(Number(tx.amount));
-    const isExpense = amountCents < 0;
-    const expenseCents = isExpense ? Math.abs(amountCents) : 0;
     const cat = tx.categories;
     const kind = cat ? toCategoryKind(cat.kind) : null;
-    const isEssential = kind === 'essential';
-    const isSavings = kind === 'savings';
-    const isMainIncome = kind === 'income';
+    const flow = classifyFlow(amountCents, kind);
+    const day = parseInt(tx.date.split('-')[2], 10);
 
-    const isLastMonth = tx.date >= lastMonthStartDate && tx.date <= lastMonthEndDate;
-    const isCurrentMonth = tx.date >= startDate && tx.date <= endDate;
+    if (tx.date >= lastMonthStartDate && tx.date <= lastMonthEndDate) {
+      // Trend totals compare like-for-like days while the selected month is in progress.
+      if (comparisonCutoffDay === null || day <= comparisonCutoffDay) {
+        addFlow(previous, flow, amountCents);
+      }
+      if (flow === 'expense') {
+        getOrCreate(prevMonthDailyMap, day, () => ({ day, totalCents: 0 })).totalCents -= amountCents;
+      }
+      if (cat && kind === 'essential') {
+        essentialEntry(cat).lastMonthCents -= amountCents;
+      }
+    } else if (tx.date >= startDate && tx.date <= endDate) {
+      addFlow(current, flow, amountCents);
 
-    if (isLastMonth) {
-      const day = parseInt(tx.date.split('-')[2], 10);
-      const countsForComparison = comparisonCutoffDay === null || day <= comparisonCutoffDay;
-
-      if (!countsForComparison) {
-        // Outside the like-for-like window: skip trend totals only.
-      } else if (amountCents >= 0) {
-        if (isSavings) {
-          prevMonthSavedCents -= amountCents;
-        } else if (!cat || isMainIncome) {
-          prevMonthIncomeCents += amountCents;
-        } else {
-          prevMonthExpenseCents -= amountCents;
-        }
-      } else {
-        if (isSavings) {
-          prevMonthSavedCents += expenseCents;
-        } else {
-          prevMonthExpenseCents += expenseCents;
-        }
+      if (flow === 'expense') {
+        const daily = getOrCreate(dailyMap, day, () => ({ day, totalCents: 0, transactions: [] as TransactionRow[] }));
+        daily.totalCents -= amountCents;
+        daily.transactions.push(tx);
+        if (!cat) uncategorizedCents -= amountCents;
       }
 
-      // Daily expenses for previous month (exclude savings and main income)
-      if (amountCents < 0 && !isSavings) {
-        const existing = prevMonthDailyMap.get(day) ?? { day, totalCents: 0 };
-        existing.totalCents += expenseCents;
-        prevMonthDailyMap.set(day, existing);
-      } else if (amountCents >= 0 && cat && !isSavings && !isMainIncome) {
-        const existing = prevMonthDailyMap.get(day) ?? { day, totalCents: 0 };
-        existing.totalCents -= amountCents;
-        prevMonthDailyMap.set(day, existing);
-      }
-
-      if (isEssential && cat) {
-        const existing = essentialCatHistory.get(cat.id) ?? {
-          lastMonthCents: 0,
-          currentSpentCents: 0,
-          name: cat.name,
-          color: cat.color || '#6366f1',
-        };
-        existing.lastMonthCents -= amountCents;
-        essentialCatHistory.set(cat.id, existing);
-      }
-    } else if (isCurrentMonth) {
-      if (cat && !isSavings && !isMainIncome) {
-        const existing = categoryMap.get(cat.id) ?? {
+      // Spending categories only (income and savings are not "where the money went").
+      if (cat && (kind === 'essential' || kind === 'variable')) {
+        getOrCreate(categoryMap, cat.id, () => ({
           id: cat.id,
           name: cat.name,
-          color: cat.color || '#6366f1',
+          color: cat.color || DEFAULT_CATEGORY_COLOR,
           totalCents: 0,
-        };
-        existing.totalCents -= amountCents;
-        categoryMap.set(cat.id, existing);
-
-        if (isEssential) {
-          const ess = essentialCatHistory.get(cat.id) ?? {
-            lastMonthCents: 0,
-            currentSpentCents: 0,
-            name: cat.name,
-            color: cat.color || '#6366f1',
-          };
-          ess.currentSpentCents -= amountCents;
-          essentialCatHistory.set(cat.id, ess);
-        }
-      }
-
-      if (amountCents >= 0) {
-        if (isSavings) {
-          totalSavedCents -= amountCents;
-        } else if (!cat || isMainIncome) {
-          totalIncomeCents += amountCents;
-        } else {
-          totalExpenseCents -= amountCents;
-        }
-      } else {
-        if (isSavings) {
-          totalSavedCents += expenseCents;
-        } else {
-          totalExpenseCents += expenseCents;
-          if (!cat) {
-            uncategorizedCents += expenseCents;
-          }
-        }
-      }
-
-      // Daily expenses for current month (exclude savings and main income)
-      if (amountCents < 0 && !isSavings) {
-        const day = parseInt(tx.date.split('-')[2], 10);
-        const existing = dailyMap.get(day) ?? { day, totalCents: 0, transactions: [] };
-        existing.totalCents += expenseCents;
-        existing.transactions.push(tx);
-        dailyMap.set(day, existing);
-      } else if (amountCents >= 0 && cat && !isSavings && !isMainIncome) {
-        const day = parseInt(tx.date.split('-')[2], 10);
-        const existing = dailyMap.get(day) ?? { day, totalCents: 0, transactions: [] };
-        existing.totalCents -= amountCents;
-        existing.transactions.push(tx);
-        dailyMap.set(day, existing);
+        })).totalCents -= amountCents;
+        if (kind === 'essential') essentialEntry(cat).currentSpentCents -= amountCents;
       }
     }
   }
+
+  const totalIncomeCents = current.incomeCents;
+  const totalExpenseCents = current.expenseCents;
+  const totalSavedCents = current.savedCents;
+  const prevMonthIncomeCents = previous.incomeCents;
+  const prevMonthExpenseCents = previous.expenseCents;
+  const prevMonthSavedCents = previous.savedCents;
 
   const netBalanceCents = totalIncomeCents - totalExpenseCents - totalSavedCents;
   const accumulatedBalanceCents = previousMonthBalanceCents + netBalanceCents;

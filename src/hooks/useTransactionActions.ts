@@ -2,7 +2,7 @@ import { useState } from 'react';
 import toast from 'react-hot-toast';
 import {
   useBulkDeleteTransactions,
-  useCategorizeTransaction,
+  useSetTransactionsCategory,
   useToggleIgnoreTransaction,
 } from './queries/useTransactionQueries';
 import type { ConfirmDialogProps } from '../components/ui/ConfirmDialog';
@@ -21,7 +21,7 @@ interface UseTransactionActionsOptions {
  * "ignore in reports" and delete (single or bulk) behind a confirmation dialog.
  */
 export function useTransactionActions({ onDeleted }: UseTransactionActionsOptions = {}) {
-  const categorizeMutation = useCategorizeTransaction();
+  const categoryMutation = useSetTransactionsCategory();
   const toggleIgnoreMutation = useToggleIgnoreTransaction();
   const deleteMutation = useBulkDeleteTransactions();
   const [idsToDelete, setIdsToDelete] = useState<string[] | null>(null);
@@ -29,9 +29,31 @@ export function useTransactionActions({ onDeleted }: UseTransactionActionsOption
   const categorize = async (id: string, categoryId: string) => {
     if (!categoryId) return;
     try {
-      await categorizeMutation.mutateAsync({ id, categoryId });
+      await categoryMutation.mutateAsync({ ids: [id], categoryId });
     } catch (err: unknown) {
       toast.error(errorMessage(err, 'Erro ao categorizar.'));
+    }
+  };
+
+  /** Returns true when the whole batch was categorized. */
+  const categorizeMany = async (ids: readonly string[], categoryId: string): Promise<boolean> => {
+    if (!categoryId || ids.length === 0) return false;
+    try {
+      await categoryMutation.mutateAsync({ ids, categoryId });
+      toast.success(`${ids.length} transações categorizadas!`);
+      return true;
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Erro ao categorizar.'));
+      return false;
+    }
+  };
+
+  const moveToPending = async (id: string) => {
+    try {
+      await categoryMutation.mutateAsync({ ids: [id], categoryId: null });
+      toast.success('Transação movida para Pendentes.');
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Erro ao mover para Pendentes.'));
     }
   };
 
@@ -79,9 +101,12 @@ export function useTransactionActions({ onDeleted }: UseTransactionActionsOption
 
   return {
     categorize,
+    categorizeMany,
+    moveToPending,
     toggleIgnore,
     requestDelete,
     deleteDialog,
+    isCategorizing: categoryMutation.isPending,
     isDeleting: deleteMutation.isPending,
   };
 }

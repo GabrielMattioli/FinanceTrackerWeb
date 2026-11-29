@@ -1,5 +1,5 @@
 import { ShieldCheck, AlertCircle, Info, TrendingDown, Target } from 'lucide-react';
-import { formatCurrencyValue } from '../../utils/formatters';
+import { formatMoney } from '../../utils/formatters';
 import type { DashboardData } from '../../types/dashboard';
 
 export default function SafetyMarginCard({ data, baseCurrency }: { data: DashboardData | null; baseCurrency: string }) {
@@ -60,15 +60,15 @@ export default function SafetyMarginCard({ data, baseCurrency }: { data: Dashboa
             <div style={{ marginTop: 16, marginBottom: 24, textAlign: 'center' }}>
                 <div style={{ fontSize: 14, color: 'var(--text-secondary)' }}>Livre para Gastar</div>
                 <div style={{ fontSize: 42, fontWeight: 700, color: statusColor, letterSpacing: '-1px' }}>
-                    {formatCurrencyValue(safe, baseCurrency)}
+                    {formatMoney(safe, baseCurrency)}
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'center', gap: 16, marginTop: 12, flexWrap: 'wrap' }}>
                     <div style={{ background: 'var(--bg-secondary)', padding: '6px 12px', borderRadius: 20, fontSize: 12, color: 'var(--text-secondary)', border: '1px solid var(--border-color)' }}>
-                        Total Projetado: <strong style={{ color: 'var(--text-primary)' }}>{formatCurrencyValue(effectiveBal, baseCurrency)}</strong>
+                        Total Projetado: <strong style={{ color: 'var(--text-primary)' }}>{formatMoney(effectiveBal, baseCurrency)}</strong>
                     </div>
                     <div style={{ background: 'var(--bg-secondary)', padding: '6px 12px', borderRadius: 20, fontSize: 12, color: 'var(--text-secondary)', border: '1px solid var(--border-color)' }}>
-                        Contas Fixas: <strong style={{ color: 'var(--text-primary)' }}>{formatCurrencyValue(expectedTotal, baseCurrency)}</strong>
+                        Contas Fixas: <strong style={{ color: 'var(--text-primary)' }}>{formatMoney(expectedTotal, baseCurrency)}</strong>
                     </div>
                 </div>
             </div>
@@ -98,15 +98,15 @@ export default function SafetyMarginCard({ data, baseCurrency }: { data: Dashboa
             {safe <= 0 && (
                 <div style={{ textAlign: 'center', color: '#f43f5e', fontSize: 13, marginTop: 12, fontWeight: 500 }}>
                     <TrendingDown size={14} style={{ display: 'inline', verticalAlign: 'text-bottom', marginRight: 4 }} />
-                    Excedido em {formatCurrencyValue(Math.abs(safe), baseCurrency)}
+                    Excedido em {formatMoney(Math.abs(safe), baseCurrency)}
                 </div>
             )}
 
             <div className="safety-tip">
                 <Target size={16} />
                 <span>
-                    <strong>Dica:</strong> {statusMsg} (Despesas Fixas Pendentes: <strong>{formatCurrencyValue(expectedTotal, baseCurrency)}</strong>
-                    {pendingIncome > 0 && <>, Receita Pendente Esperada: <strong>{formatCurrencyValue(pendingIncome, baseCurrency)}</strong></>})
+                    <strong>Dica:</strong> {statusMsg} (Despesas Fixas Pendentes: <strong>{formatMoney(expectedTotal, baseCurrency)}</strong>
+                    {pendingIncome > 0 && <>, Receita Pendente Esperada: <strong>{formatMoney(pendingIncome, baseCurrency)}</strong></>})
                 </span>
             </div>
         </div>

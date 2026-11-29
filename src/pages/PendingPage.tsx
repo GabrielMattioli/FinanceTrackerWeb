@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useTransactionActions } from '../hooks/useTransactionActions';
-import { useSettings } from '../context/SettingsContext';
+import { useSettings } from '../hooks/useSettings';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Modal } from '../components/ui/Modal';
 import { TransactionTable } from '../components/transactions/TransactionTable';
@@ -13,7 +13,7 @@ import { BulkActionBar } from '../components/transactions/BulkActionBar';
 import { CategorySelect } from '../components/transactions/CategorySelect';
 import { DeleteAction, IconAction, IgnoreToggleAction } from '../components/transactions/RowActions';
 import { useCategories, useSaveCategoryRule } from '../hooks/queries/useCategoryQueries';
-import { useBulkCategorize, usePendingTransactions } from '../hooks/queries/useTransactionQueries';
+import { usePendingTransactions } from '../hooks/queries/useTransactionQueries';
 import type { Transaction } from '../types/domain';
 
 const PAGE_SIZE = 50;
@@ -40,7 +40,6 @@ export default function PendingPage() {
 
   const { data: pendingPage, isPending: loading, isError } = usePendingTransactions(queryParams);
   const { data: categories = [] } = useCategories();
-  const bulkCategorizeMutation = useBulkCategorize();
   const saveRuleMutation = useSaveCategoryRule();
 
   useEffect(() => {
@@ -55,7 +54,7 @@ export default function PendingPage() {
   const { selected, clearSelection } = selection;
   const actions = useTransactionActions({ onDeleted: clearSelection });
 
-  const busy = bulkCategorizeMutation.isPending || actions.isDeleting;
+  const busy = actions.isCategorizing || actions.isDeleting;
   const savingRule = saveRuleMutation.isPending;
 
   const changePage = (next: number) => {
@@ -64,15 +63,9 @@ export default function PendingPage() {
   };
 
   const handleBulkApply = async () => {
-    if (!bulkCategory || selected.size === 0) return;
-    const ids = Array.from(selected);
-    try {
-      await bulkCategorizeMutation.mutateAsync({ ids, categoryId: bulkCategory });
-      toast.success(`${ids.length} transações categorizadas!`);
+    if (await actions.categorizeMany(Array.from(selected), bulkCategory)) {
       clearSelection();
       setBulkCategory('');
-    } catch {
-      toast.error('Erro ao categorizar.');
     }
   };
 
@@ -140,7 +133,7 @@ export default function PendingPage() {
           onClick={() => void handleBulkApply()}
           disabled={!bulkCategory || busy}
         >
-          {bulkCategorizeMutation.isPending ? <span className="spinner" /> : <Tag size={13} />}
+          {actions.isCategorizing ? <span className="spinner" /> : <Tag size={13} />}
           Aplicar
         </button>
         <button

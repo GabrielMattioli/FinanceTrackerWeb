@@ -1,6 +1,6 @@
 import type { PostgrestError } from '@supabase/supabase-js';
 import { supabase } from '../supabaseClient';
-import { fetchAllPages, getAuthenticatedUser } from './common';
+import { fetchAllPages } from './common';
 import {
   computeDashboardMetrics,
   toYearlySummary,
@@ -93,15 +93,9 @@ export const toggleCategoryPaidState = async (
   month: number,
   isPaid: boolean
 ): Promise<void> => {
-  const user = await getAuthenticatedUser();
-
+  // user_id defaults to auth.uid() in the database, so no extra Auth round-trip here.
   const { error } = await supabase.from('category_monthly_state').upsert(
-    {
-      category_id: categoryId,
-      month: toMonthKey(year, month),
-      is_paid: isPaid,
-      user_id: user.id,
-    },
+    { category_id: categoryId, month: toMonthKey(year, month), is_paid: isPaid },
     { onConflict: 'category_id,month,user_id' }
   );
 

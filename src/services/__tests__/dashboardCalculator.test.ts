@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  classifyFlow,
   computeDashboardMetrics,
   toYearlySummary,
   type DashboardTransactionInput,
@@ -259,5 +260,21 @@ describe('toYearlySummary', () => {
   it('does not force the current month for other years', () => {
     const months = toYearlySummary([], 2025, new Date('2026-05-15T12:00:00Z'));
     expect(months.every((m) => !m.hasData)).toBe(true);
+  });
+});
+
+describe('classifyFlow', () => {
+  it.each([
+    [1000, null, 'income'], // money in without a category
+    [1000, 'income', 'income'],
+    [-50, 'income', 'expense'], // money out of an income category still counts as spending
+    [-50, null, 'expense'],
+    [-50, 'variable', 'expense'],
+    [20, 'variable', 'expense'], // refund in a spending category
+    [20, 'essential', 'expense'],
+    [-300, 'savings', 'savings'], // deposit
+    [300, 'savings', 'savings'], // withdrawal
+  ] as const)('%s in %s -> %s', (amount, kind, expected) => {
+    expect(classifyFlow(amount, kind)).toBe(expected);
   });
 });

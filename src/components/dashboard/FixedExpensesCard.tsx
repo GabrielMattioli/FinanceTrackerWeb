@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ShieldCheck, AlertCircle, CheckCircle2, Circle } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { formatCurrencyValue } from '../../utils/formatters';
+import { formatMoney } from '../../utils/formatters';
 import { useToggleCategoryPaid } from '../../hooks/queries/useDashboardQueries';
 import type { DashboardData, FixedExpense } from '../../types/dashboard';
 
@@ -82,7 +82,7 @@ export default function FixedExpensesCard({
                   color: 'var(--text-secondary)',
                 }}
               >
-                <span>Gasto: {formatCurrencyValue(expense.currentSpent, baseCurrency)}</span>
+                <span>Gasto: {formatMoney(expense.currentSpent, baseCurrency)}</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <div style={{ fontSize: 13, fontWeight: 600 }}>
                     {expense.isPaid ? (
@@ -96,7 +96,7 @@ export default function FixedExpensesCard({
                       >
                         <ShieldCheck size={16} /> Pago{' '}
                         {isOverspent
-                          ? `(+${formatCurrencyValue(expense.currentSpent - expense.lastMonthAmount, baseCurrency)})`
+                          ? `(+${formatMoney(expense.currentSpent - expense.lastMonthAmount, baseCurrency)})`
                           : ''}
                       </span>
                     ) : expense.lastMonthAmount === 0 ? (
@@ -120,7 +120,7 @@ export default function FixedExpensesCard({
                         }}
                       >
                         <AlertCircle size={16} /> Pendente:{' '}
-                        {formatCurrencyValue(expense.pending, baseCurrency)}
+                        {formatMoney(expense.pending, baseCurrency)}
                       </span>
                     )}
                   </div>

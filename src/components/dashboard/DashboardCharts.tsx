@@ -14,7 +14,7 @@ import {
   Line,
   Legend,
 } from 'recharts';
-import { formatCurrencyValue } from '../../utils/formatters';
+import { formatMoney } from '../../utils/formatters';
 import type { DashboardData, CategoryBreakdownItem } from '../../types/dashboard';
 
 const SEM_CATEGORIA_COLOR = '#6b7280';
@@ -50,7 +50,7 @@ const BarTooltip = ({ active = false, payload, baseCurrency }: BarTooltipProps) 
         }}
       >
         <div className="ct-label">{first.name}</div>
-        <div className="ct-value">{formatCurrencyValue(first.value ?? 0, baseCurrency)}</div>
+        <div className="ct-value">{formatMoney(first.value ?? 0, baseCurrency)}</div>
       </div>
     );
   }
@@ -77,7 +77,7 @@ function BarValueLabel({ x, y, width, height, value, pct, baseCurrency }: BarVal
       fontSize={11}
       fill="var(--text-secondary)"
     >
-      {formatCurrencyValue(value, baseCurrency)} ({pct}%)
+      {formatMoney(value, baseCurrency)} ({pct}%)
     </text>
   );
 }
@@ -119,7 +119,7 @@ function MultiSeriesTooltip({
           >
             <div style={{ width: 8, height: 8, borderRadius: '50%', background: entry.color }} />
             <span style={{ color: 'var(--text-secondary)' }}>{entry.name}:</span>
-            <strong>{formatCurrencyValue(entry.value ?? 0, baseCurrency)}</strong>
+            <strong>{formatMoney(entry.value ?? 0, baseCurrency)}</strong>
           </div>
         ))}
       </div>
@@ -249,7 +249,7 @@ export default function DashboardCharts({
                 tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
-                tickFormatter={(v: number) => formatCurrencyValue(v, baseCurrency)}
+                tickFormatter={(v: number) => formatMoney(v, baseCurrency)}
                 width={90}
               />
               <Tooltip content={<MultiSeriesTooltip labelPrefix="Dia " baseCurrency={baseCurrency} />} />

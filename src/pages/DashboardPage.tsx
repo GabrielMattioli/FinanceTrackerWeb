@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { MonthBar, YearSelector } from '../components/MonthYearSelector';
-import { useSettings } from '../context/SettingsContext';
+import { useSettings } from '../hooks/useSettings';
+import { clampMonth, parseIntOr } from '../utils/searchParams';
 import { useDashboardSummary } from '../hooks/queries/useDashboardQueries';
 
 import StatGrid from '../components/dashboard/StatGrid';
@@ -13,8 +15,12 @@ import { DashboardSkeleton } from '../components/dashboard/DashboardSkeleton';
 export default function DashboardPage() {
   const { baseCurrency } = useSettings();
   const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth() + 1);
+  // The period lives in the URL (?year=&month=), so reloads and the back button keep it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const year = parseIntOr(searchParams.get('year'), now.getFullYear());
+  const month = clampMonth(parseIntOr(searchParams.get('month'), now.getMonth() + 1));
+  const setPeriod = (nextYear: number, nextMonth: number) =>
+    setSearchParams({ year: String(nextYear), month: String(nextMonth) }, { replace: true });
   const [slideClass, setSlideClass] = useState('');
   const timersRef = useRef<number[]>([]);
 
@@ -47,7 +53,7 @@ export default function DashboardPage() {
     const direction = newYear > year ? 'left' : 'right';
     setSlideClass(`slide-out-${direction}`);
     const t1 = window.setTimeout(() => {
-      setYear(newYear);
+      setPeriod(newYear, month);
       setSlideClass(`slide-in-${direction}`);
       const t2 = window.setTimeout(() => setSlideClass(''), 350);
       timersRef.current.push(t2);
@@ -61,7 +67,7 @@ export default function DashboardPage() {
     clearScheduledAnimations();
     setSlideClass('fade-out');
     const t1 = window.setTimeout(() => {
-      setMonth(m);
+      setPeriod(year, m);
       setSlideClass('fade-in');
       const t2 = window.setTimeout(() => setSlideClass(''), 300);
       timersRef.current.push(t2);

@@ -1,31 +1,21 @@
 import { supabase } from '../supabaseClient';
-import { checkError, getAuthenticatedUser } from './common';
 import type { SettingsPatch, UserSettings } from '../types/domain';
 
-const updateSettingsPatch = async (patch: SettingsPatch) => {
-  const user = await getAuthenticatedUser();
-  const { data: existing, error: fetchError } = await supabase
-    .from('settings')
-    .select('id')
-    .eq('user_id', user.id)
-    .maybeSingle();
+export const DEFAULT_SETTINGS: UserSettings = {
+  baseCurrency: 'EUR',
+  initialBalance: 0,
+  expectedMonthlyIncome: null,
+  hasSeenOnboarding: false,
+};
 
-  if (fetchError) throw fetchError;
-
-  if (existing) {
-    const { data, error } = await supabase
-      .from('settings')
-      .update(patch)
-      .eq('id', existing.id)
-      .select()
-      .single();
-    if (error) throw error;
-    return data;
-  }
-
+/**
+ * Writes the signed-in user's settings in a single upsert. RLS scopes the row and
+ * user_id defaults to auth.uid(); settings_user_id_key guarantees one row per user.
+ */
+const saveSettings = async (patch: SettingsPatch) => {
   const { data, error } = await supabase
     .from('settings')
-    .insert({ ...patch, user_id: user.id })
+    .upsert(patch, { onConflict: 'user_id' })
     .select()
     .single();
   if (error) throw error;
@@ -33,42 +23,33 @@ const updateSettingsPatch = async (patch: SettingsPatch) => {
 };
 
 export const getSettings = async (): Promise<UserSettings> => {
-  const user = await getAuthenticatedUser();
-  const { data, error } = await supabase.from('settings').select('*').eq('user_id', user.id).maybeSingle();
-
-  if (error) {
-    checkError(error, data);
-  }
-
-  // Se não existir (maybeSingle retorna null), retorna um padrão
-  if (!data) {
-    return { baseCurrency: 'EUR', initialBalance: 0, expectedMonthlyIncome: null, has_seen_onboarding: false };
-  }
+  const { data, error } = await supabase.from('settings').select('*').maybeSingle();
+  if (error) throw error;
+  if (!data) return DEFAULT_SETTINGS;
 
   return {
-    baseCurrency: data.base_currency || 'EUR',
-    initialBalance: data.initial_balance || 0,
+    baseCurrency: data.base_currency || DEFAULT_SETTINGS.baseCurrency,
+    initialBalance: data.initial_balance ?? 0,
     expectedMonthlyIncome: data.expected_monthly_income,
-    has_seen_onboarding: data.has_seen_onboarding || false
+    hasSeenOnboarding: data.has_seen_onboarding ?? false,
   };
 };
 
 export const updateInitialBalance = async (initialBalance: number) => {
-  const data = await updateSettingsPatch({ initial_balance: initialBalance });
-  return { initialBalance: data.initial_balance };
+  const data = await saveSettings({ initial_balance: initialBalance });
+  return { initialBalance: data.initial_balance ?? 0 };
 };
 
 export const updateCurrency = async (baseCurrency: string) => {
-  const data = await updateSettingsPatch({ base_currency: baseCurrency });
-  return { baseCurrency: data.base_currency };
+  const data = await saveSettings({ base_currency: baseCurrency });
+  return { baseCurrency: data.base_currency || DEFAULT_SETTINGS.baseCurrency };
 };
 
 export const dismissOnboarding = async () => {
-  const data = await updateSettingsPatch({ has_seen_onboarding: true });
-  return data.has_seen_onboarding;
+  await saveSettings({ has_seen_onboarding: true });
 };
 
 export const updateExpectedMonthlyIncome = async (expectedIncome: number | null) => {
-  const data = await updateSettingsPatch({ expected_monthly_income: expectedIncome });
+  const data = await saveSettings({ expected_monthly_income: expectedIncome });
   return { expectedMonthlyIncome: data.expected_monthly_income };
 };
