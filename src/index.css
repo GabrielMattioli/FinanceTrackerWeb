@@ -1948,3 +1948,55 @@ input[type="color"] {
   white-space: nowrap;
   border: 0;
 }
+
+/* ===== TRANSACTION TABLE ===== */
+.tx-date {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.tx-description {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx-amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tx-amount.is-ignored {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.row-actions {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.row-actions .select {
+  flex: 1;
+  font-size: 12px;
+  padding: 5px 10px;
+}
+
+.btn-icon-sm {
+  padding: 6px 7px;
+}
+
+.th-sort {
+  padding: 2px 4px;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.select-compact {
+  font-size: 12px;
+  padding: 5px 8px;
+  max-width: 160px;
+}

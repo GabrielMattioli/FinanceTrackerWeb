@@ -1,137 +1,132 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  Search,
-  RotateCcw,
-  Trash2,
-  CheckSquare,
-  Eye,
-  EyeOff,
-  ArrowUpDown,
-} from 'lucide-react';
+import { RotateCcw, Search, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { MonthBar, YearSelector } from '../components/MonthYearSelector';
-import { formatAmount, formatDate } from '../utils/formatters';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { useTransactionActions } from '../hooks/useTransactionActions';
 import { useSettings } from '../context/SettingsContext';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { TransactionTable } from '../components/transactions/TransactionTable';
+import { Pagination } from '../components/transactions/Pagination';
+import { BulkActionBar } from '../components/transactions/BulkActionBar';
+import { CategorySelect } from '../components/transactions/CategorySelect';
+import { DeleteAction, IconAction, IgnoreToggleAction } from '../components/transactions/RowActions';
 import { useCategories } from '../hooks/queries/useCategoryQueries';
-import {
-  useBulkDeleteTransactions,
-  useCategorizeTransaction,
-  useDeleteTransaction,
-  useHistoryTransactions,
-  useToggleIgnoreTransaction,
-  useUncategorizeTransaction,
-} from '../hooks/queries/useTransactionQueries';
-import {
-  type GetHistoryParams,
-  type SortDirection,
-  type TransactionIgnoredFilter,
-  type TransactionSortBy,
-  type TransactionTypeFilter,
+import { useHistoryTransactions, useUncategorizeTransaction } from '../hooks/queries/useTransactionQueries';
+import type {
+  GetHistoryParams,
+  SortDirection,
+  TransactionIgnoredFilter,
+  TransactionSortBy,
+  TransactionTypeFilter,
 } from '../api/transactions';
 
-function parseIntParam(value: string | null, fallback: number): number {
-  if (!value) return fallback;
-  const parsed = Number.parseInt(value, 10);
+const PAGE_SIZE = 50;
+
+interface HistoryFilters {
+  year: number;
+  /** null = all months of the year */
+  month: number | null;
+  categoryId: string;
+  type: TransactionTypeFilter;
+  status: TransactionIgnoredFilter;
+  sortBy: TransactionSortBy;
+  sortOrder: SortDirection;
+  search: string;
+  page: number;
+}
+
+function oneOf<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
+  return allowed.includes(value as T) ? (value as T) : fallback;
+}
+
+function parseIntOr(value: string | null, fallback: number): number {
+  const parsed = value === null ? Number.NaN : Number.parseInt(value, 10);
   return Number.isNaN(parsed) ? fallback : parsed;
+}
+
+/** The URL is the single source of truth, so links and the back button keep every filter. */
+function parseFilters(params: URLSearchParams, now: Date): HistoryFilters {
+  const rawMonth = params.get('month');
+  const month =
+    rawMonth === 'all' || rawMonth === ''
+      ? null
+      : Math.min(12, Math.max(1, parseIntOr(rawMonth, now.getMonth() + 1)));
+
+  return {
+    year: parseIntOr(params.get('year'), now.getFullYear()),
+    month,
+    categoryId: params.get('categoryId') ?? '',
+    type: oneOf(params.get('type'), ['all', 'income', 'expense'] as const, 'all'),
+    status: oneOf(params.get('status'), ['all', 'active', 'ignored'] as const, 'all'),
+    sortBy: oneOf(params.get('sort'), ['date', 'amount'] as const, 'date'),
+    sortOrder: oneOf(params.get('order'), ['asc', 'desc'] as const, 'desc'),
+    search: params.get('q') ?? '',
+    page: Math.max(0, parseIntOr(params.get('page'), 0)),
+  };
+}
+
+function serializeFilters(f: HistoryFilters): URLSearchParams {
+  const params = new URLSearchParams({ year: String(f.year), month: f.month === null ? 'all' : String(f.month) });
+  if (f.categoryId) params.set('categoryId', f.categoryId);
+  if (f.type !== 'all') params.set('type', f.type);
+  if (f.status !== 'all') params.set('status', f.status);
+  if (f.sortBy !== 'date') params.set('sort', f.sortBy);
+  if (f.sortOrder !== 'desc') params.set('order', f.sortOrder);
+  if (f.search) params.set('q', f.search);
+  if (f.page > 0) params.set('page', String(f.page));
+  return params;
 }
 
 export default function HistoryPage() {
   const { baseCurrency } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
-  const now = new Date();
+  const filters = useMemo(() => parseFilters(searchParams, new Date()), [searchParams]);
+  const debouncedSearch = useDebouncedValue(filters.search.trim(), 300);
 
-  const [year, setYear] = useState(() => parseIntParam(searchParams.get('year'), now.getFullYear()));
-  const [month, setMonth] = useState<number | ''>(() => {
-    const raw = searchParams.get('month');
-    if (raw === '') return '';
-    if (raw === null) return now.getMonth() + 1;
-    const parsed = Number.parseInt(raw, 10);
-    return Number.isNaN(parsed) ? now.getMonth() + 1 : parsed;
-  });
-  const [categoryId, setCategoryId] = useState(() => searchParams.get('categoryId') ?? '');
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebouncedValue(search, 300);
-  const [typeFilter, setTypeFilter] = useState<TransactionTypeFilter>('all');
-  const [ignoredFilter, setIgnoredFilter] = useState<TransactionIgnoredFilter>('all');
-  const [sortBy, setSortBy] = useState<TransactionSortBy>('date');
-  const [sortOrder, setSortOrder] = useState<SortDirection>('desc');
-  const [page, setPage] = useState(0);
-  const [confirmState, setConfirmState] = useState<
-    { type: 'single'; id: string } | { type: 'bulk'; ids: string[] } | null
-  >(null);
-
-  useEffect(() => {
-    const nextParams = new URLSearchParams();
-    nextParams.set('year', String(year));
-    if (month !== '') nextParams.set('month', String(month));
-    if (categoryId) nextParams.set('categoryId', categoryId);
-    setSearchParams(nextParams, { replace: true });
-  }, [year, month, categoryId, setSearchParams]);
-
-  const queryParams = useMemo<GetHistoryParams>(() => {
-    const params: GetHistoryParams = {
-      page,
-      size: 50,
-      year,
-      type: typeFilter,
-      ignoredFilter,
-      sortBy,
-      sortOrder,
-    };
-    if (month !== '') params.month = month;
-    if (categoryId) params.categoryId = categoryId;
-    if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
-    return params;
-  }, [page, year, month, categoryId, debouncedSearch, typeFilter, ignoredFilter, sortBy, sortOrder]);
+  const queryParams = useMemo<GetHistoryParams>(
+    () => ({
+      page: filters.page,
+      size: PAGE_SIZE,
+      year: filters.year,
+      month: filters.month ?? undefined,
+      categoryId: filters.categoryId || undefined,
+      search: debouncedSearch || undefined,
+      type: filters.type,
+      ignoredFilter: filters.status,
+      sortBy: filters.sortBy,
+      sortOrder: filters.sortOrder,
+    }),
+    [filters, debouncedSearch]
+  );
 
   const { data: historyPage, isPending: loading, isError } = useHistoryTransactions(queryParams);
   const { data: categories = [] } = useCategories();
-
   const uncategorizeMutation = useUncategorizeTransaction();
-  const deleteMutation = useDeleteTransaction();
-  const bulkDeleteMutation = useBulkDeleteTransactions();
-  const categorizeMutation = useCategorizeTransaction();
-  const toggleIgnoreMutation = useToggleIgnoreTransaction();
 
   useEffect(() => {
-    if (isError) {
-      toast.error('Erro ao carregar histórico.');
-    }
+    if (isError) toast.error('Erro ao carregar histórico.');
   }, [isError]);
 
   const transactions = useMemo(() => historyPage?.content ?? [], [historyPage]);
-  const totalPages = historyPage?.totalPages ?? 0;
-  const totalElements = historyPage?.totalElements ?? 0;
+  const selection = useRowSelection(transactions);
+  const { selected, clearSelection } = selection;
+  const actions = useTransactionActions({ onDeleted: clearSelection });
 
-  const {
-    selected,
-    setSelected,
-    toggleSelect,
-    toggleAll,
-    clearSelection,
-    allSelected,
-    someSelected,
-  } = useRowSelection(transactions);
-
-  const handleFilterChange = (updater: () => void) => {
-    updater();
-    setPage(0);
+  /** Any filter change goes back to the first page and clears the selection. */
+  const updateFilters = (patch: Partial<HistoryFilters>) => {
+    setSearchParams(serializeFilters({ ...filters, page: 0, ...patch }), { replace: true });
     clearSelection();
   };
 
-  const handleToggleSort = (column: TransactionSortBy) => {
-    handleFilterChange(() => {
-      if (sortBy === column) {
-        setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'));
-      } else {
-        setSortBy(column);
-        setSortOrder('desc');
-      }
-    });
+  const toggleSort = (column: TransactionSortBy) => {
+    updateFilters(
+      filters.sortBy === column
+        ? { sortOrder: filters.sortOrder === 'desc' ? 'asc' : 'desc' }
+        : { sortBy: column, sortOrder: 'desc' }
+    );
   };
 
   const handleUncategorize = async (id: string) => {
@@ -143,100 +138,44 @@ export default function HistoryPage() {
     }
   };
 
-  const handleDelete = (id: string) => {
-    setConfirmState({ type: 'single', id });
-  };
-
-  const handleQuickCategory = async (id: string, catId: string) => {
-    try {
-      await categorizeMutation.mutateAsync({ id, categoryId: catId });
-    } catch {
-      toast.error('Erro ao categorizar.');
-    }
-  };
-
-  const handleToggleIgnore = async (id: string, currentStatus: boolean | null) => {
-    const isIgnored = currentStatus === true;
-    try {
-      await toggleIgnoreMutation.mutateAsync({ id, ignore: !isIgnored });
-      toast.success(
-        !isIgnored ? 'Transação ignorada em relatórios.' : 'Transação incluída em relatórios.'
-      );
-    } catch (err: unknown) {
-      console.error('handleToggleIgnore error:', err);
-      const errorMessage = err instanceof Error ? err.message : 'Erro desconhecido';
-      toast.error(`Erro ao atualizar status: ${errorMessage}`);
-    }
-  };
-
-  const handleBulkDelete = () => {
-    if (selected.size === 0) return;
-    setConfirmState({ type: 'bulk', ids: Array.from(selected) });
-  };
-
-  const handleConfirmDelete = async () => {
-    if (!confirmState) return;
-    try {
-      if (confirmState.type === 'single') {
-        await deleteMutation.mutateAsync(confirmState.id);
-        toast.success('Transação excluída.');
-      } else {
-        await bulkDeleteMutation.mutateAsync(confirmState.ids);
-        toast.success(`${confirmState.ids.length} transações excluídas!`);
-        clearSelection();
-      }
-      setConfirmState(null);
-    } catch {
-      toast.error(confirmState.type === 'single' ? 'Erro ao excluir.' : 'Erro ao excluir em lote.');
-    }
-  };
-
-  const applying = bulkDeleteMutation.isPending;
+  const periodLabel = filters.month === null ? `em ${filters.year}` : 'no mês selecionado';
 
   return (
     <div>
       <div className="page-header">
         <div>
           <h2>Histórico de Transações</h2>
-          <p>{totalElements} transações localizadas</p>
+          <p>{historyPage?.totalElements ?? 0} transações localizadas</p>
         </div>
-        <YearSelector year={year} onYearChange={(y) => handleFilterChange(() => setYear(y))} />
+        <YearSelector year={filters.year} onYearChange={(year) => updateFilters({ year })} />
       </div>
 
       <div style={{ marginBottom: 24 }}>
         <MonthBar
-          year={year}
-          month={month}
-          onMonthChange={(m) => handleFilterChange(() => setMonth(m === '' ? '' : Number(m)))}
-          allowAllMonths={true}
-          categorizedOnly={true}
+          year={filters.year}
+          month={filters.month ?? ''}
+          onMonthChange={(m) => updateFilters({ month: m === '' ? null : Number(m) })}
+          allowAllMonths
+          categorizedOnly
         />
       </div>
 
       <div className="filter-bar">
-        <select
-          className="select"
+        <CategorySelect
+          categories={categories}
+          value={filters.categoryId}
+          onChange={(categoryId) => updateFilters({ categoryId })}
+          placeholder="Todas as categorias"
+          ariaLabel="Filtrar por categoria"
           style={{ width: 180 }}
-          aria-label="Filtrar por categoria"
-          value={categoryId}
-          onChange={(e) => handleFilterChange(() => setCategoryId(e.target.value))}
-        >
-          <option value="">Todas as categorias</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+        />
 
         <select
           className="select"
           style={{ width: 145 }}
           aria-label="Filtrar por tipo"
-          value={typeFilter}
-          onChange={(e) =>
-            handleFilterChange(() => setTypeFilter(e.target.value as TransactionTypeFilter))
-          }
+          value={filters.type}
+          onChange={(e) => updateFilters({ type: e.target.value as TransactionTypeFilter })}
         >
           <option value="all">Todos os tipos</option>
           <option value="income">Entradas</option>
@@ -247,10 +186,8 @@ export default function HistoryPage() {
           className="select"
           style={{ width: 165 }}
           aria-label="Filtrar status em relatórios"
-          value={ignoredFilter}
-          onChange={(e) =>
-            handleFilterChange(() => setIgnoredFilter(e.target.value as TransactionIgnoredFilter))
-          }
+          value={filters.status}
+          onChange={(e) => updateFilters({ status: e.target.value as TransactionIgnoredFilter })}
         >
           <option value="all">Todos os status</option>
           <option value="active">Nos relatórios</option>
@@ -258,252 +195,73 @@ export default function HistoryPage() {
         </select>
 
         <div className="search-bar" style={{ flex: 1, minWidth: 200, maxWidth: 320 }}>
-          <Search size={15} className="search-icon" />
+          <Search size={15} className="search-icon" aria-hidden="true" />
           <input
             className="input"
-            placeholder="Buscar em todo o período..."
+            placeholder={`Buscar por descrição ${periodLabel}...`}
             aria-label="Buscar transações por descrição"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(0);
-              clearSelection();
-            }}
+            value={filters.search}
+            onChange={(e) => updateFilters({ search: e.target.value })}
           />
         </div>
       </div>
 
-      {someSelected && (
-        <div className="bulk-bar">
-          <CheckSquare size={16} style={{ color: 'var(--accent)' }} />
-          <span className="bulk-count">{selected.size} selecionadas</span>
-          <button
-            type="button"
-            className="btn btn-danger btn-sm"
-            onClick={handleBulkDelete}
-            disabled={applying}
-          >
-            {applying ? <span className="spinner" /> : <Trash2 size={13} />}
-            Excluir Selecionadas
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected(new Set())}>
-            Cancelar
-          </button>
-        </div>
-      )}
+      <BulkActionBar count={selected.size} onCancel={clearSelection}>
+        <button
+          type="button"
+          className="btn btn-danger btn-sm"
+          onClick={() => actions.requestDelete(Array.from(selected))}
+          disabled={actions.isDeleting}
+        >
+          <Trash2 size={13} />
+          Excluir Selecionadas
+        </button>
+      </BulkActionBar>
 
-      <div className="card" style={{ padding: 0 }}>
-        <div className="table-wrapper">
-          {loading ? (
-            <div className="loading-page">
-              <span className="spinner" /> Carregando...
-            </div>
-          ) : transactions.length === 0 ? (
-            <div className="table-empty">
-              <div className="empty-icon">📂</div>
-              <p>Nenhuma transação encontrada para os filtros selecionados.</p>
-            </div>
-          ) : (
-            <>
-              <div className="mobile-select-all">
-                <input
-                  type="checkbox"
-                  className="custom-checkbox"
-                  checked={allSelected}
-                  onChange={() => toggleAll()}
-                  id="mobile-select-all-history"
-                />
-                <label htmlFor="mobile-select-all-history">Selecionar todas</label>
-              </div>
-              <table className="responsive-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: 44 }}>
-                      <input
-                        type="checkbox"
-                        className="custom-checkbox"
-                        checked={allSelected}
-                        onChange={() => toggleAll()}
-                        aria-label="Selecionar todas as transações"
-                      />
-                    </th>
-                    <th>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        style={{ padding: '2px 4px', fontSize: 11, textTransform: 'uppercase' }}
-                        onClick={() => handleToggleSort('date')}
-                      >
-                        Data <ArrowUpDown size={11} />
-                      </button>
-                    </th>
-                    <th>Descrição</th>
-                    <th>Categoria</th>
-                    <th style={{ textAlign: 'right' }}>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        style={{ padding: '2px 4px', fontSize: 11, textTransform: 'uppercase' }}
-                        onClick={() => handleToggleSort('amount')}
-                      >
-                        Valor <ArrowUpDown size={11} />
-                      </button>
-                    </th>
-                    <th style={{ width: 120 }}></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {transactions.map((tx) => (
-                    <tr key={tx.id} className={selected.has(tx.id) ? 'selected' : ''}>
-                      <td data-label="">
-                        <input
-                          type="checkbox"
-                          className="custom-checkbox"
-                          checked={selected.has(tx.id)}
-                          onChange={() => toggleSelect(tx.id)}
-                          aria-label={`Selecionar transação ${tx.description}`}
-                        />
-                      </td>
-                      <td data-label="Data" style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                        {formatDate(tx.date)}
-                      </td>
-                      <td
-                        data-label="Descrição"
-                        style={{
-                          maxWidth: 300,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                        title={tx.description}
-                      >
-                        {tx.description}
-                      </td>
-                      <td data-label="Categoria">
-                        <select
-                          className="select"
-                          aria-label={`Categoria de ${tx.description}`}
-                          style={{ fontSize: 12, padding: '5px 8px', maxWidth: 140 }}
-                          value={tx.category ? tx.category.id : ''}
-                          onChange={(e) => e.target.value && handleQuickCategory(tx.id, e.target.value)}
-                        >
-                          <option value="" disabled>
-                            Sem categoria
-                          </option>
-                          {categories.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td
-                        data-label="Valor"
-                        style={{
-                          textAlign: 'right',
-                          fontVariantNumeric: 'tabular-nums',
-                          textDecoration: tx.ignore_in_reports ? 'line-through' : 'none',
-                          opacity: tx.ignore_in_reports ? 0.6 : 1,
-                        }}
-                      >
-                        {formatAmount(tx.amount, baseCurrency)}
-                      </td>
-                      <td data-label="Ações">
-                        <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            title={
-                              tx.ignore_in_reports
-                                ? 'Incluir nos relatórios'
-                                : 'Ignorar nos relatórios (Transferência)'
-                            }
-                            aria-label={
-                              tx.ignore_in_reports
-                                ? `Incluir ${tx.description} nos relatórios`
-                                : `Ignorar ${tx.description} nos relatórios`
-                            }
-                            onClick={() => handleToggleIgnore(tx.id, tx.ignore_in_reports)}
-                            style={{ padding: '4px 7px' }}
-                          >
-                            {tx.ignore_in_reports ? <Eye size={13} /> : <EyeOff size={13} />}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            title="Mover para Pendentes"
-                            aria-label={`Mover ${tx.description} para Pendentes`}
-                            onClick={() => handleUncategorize(tx.id)}
-                            style={{ padding: '4px 7px' }}
-                          >
-                            <RotateCcw size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            title="Excluir Transação"
-                            aria-label={`Excluir transação ${tx.description}`}
-                            onClick={() => handleDelete(tx.id)}
-                            style={{ padding: '4px 7px' }}
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          )}
-        </div>
-      </div>
-
-      {totalPages > 1 && (
-        <div className="pagination">
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={page === 0}
-            onClick={() => {
-              setPage(page - 1);
-              clearSelection();
-            }}
-          >
-            ← Anterior
-          </button>
-          <span className="page-info">
-            Página {page + 1} de {totalPages}
-          </span>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={page >= totalPages - 1}
-            onClick={() => {
-              setPage(page + 1);
-              clearSelection();
-            }}
-          >
-            Próxima →
-          </button>
-        </div>
-      )}
-
-      <ConfirmDialog
-        isOpen={confirmState !== null}
-        title={
-          confirmState?.type === 'bulk' ? 'Excluir transações selecionadas?' : 'Excluir transação?'
+      <TransactionTable
+        transactions={transactions}
+        loading={loading}
+        baseCurrency={baseCurrency}
+        selection={selection}
+        sort={{ by: filters.sortBy, order: filters.sortOrder, onToggle: toggleSort }}
+        empty={
+          <>
+            <div className="empty-icon">📂</div>
+            <p>Nenhuma transação encontrada para os filtros selecionados.</p>
+          </>
         }
-        message={
-          confirmState?.type === 'bulk'
-            ? `Tem certeza que deseja excluir as ${confirmState.ids.length} transações selecionadas do histórico? Esta ação não pode ser desfeita.`
-            : 'Tem certeza que deseja excluir esta transação? Esta ação não pode ser desfeita.'
-        }
-        confirmLabel="Excluir"
-        loading={deleteMutation.isPending || bulkDeleteMutation.isPending}
-        onConfirm={() => void handleConfirmDelete()}
-        onCancel={() => setConfirmState(null)}
+        renderCategory={(tx) => (
+          <CategorySelect
+            categories={categories}
+            value={tx.category?.id ?? ''}
+            onChange={(categoryId) => void actions.categorize(tx.id, categoryId)}
+            placeholder="Sem categoria"
+            placeholderDisabled
+            ariaLabel={`Categoria de ${tx.description}`}
+            className="select select-compact"
+          />
+        )}
+        renderActions={(tx) => (
+          <>
+            <IgnoreToggleAction tx={tx} onToggle={(t) => void actions.toggleIgnore(t)} />
+            <IconAction label={`Mover ${tx.description} para Pendentes`} title="Mover para Pendentes" onClick={() => void handleUncategorize(tx.id)}>
+              <RotateCcw size={13} />
+            </IconAction>
+            <DeleteAction tx={tx} onDelete={actions.requestDelete} />
+          </>
+        )}
       />
+
+      <Pagination
+        page={filters.page}
+        totalPages={historyPage?.totalPages ?? 0}
+        onPageChange={(page) => {
+          setSearchParams(serializeFilters({ ...filters, page }), { replace: true });
+          clearSelection();
+        }}
+      />
+
+      <ConfirmDialog {...actions.deleteDialog} />
     </div>
   );
 }

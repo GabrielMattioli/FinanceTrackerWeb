@@ -154,11 +154,6 @@ export const applyCategoryRuleToUncategorized = async (keyword: string, category
   return result;
 };
 
-export const deleteTransaction = async (id: string): Promise<void> => {
-  const { error } = await supabase.from('transactions').delete().eq('id', id);
-  if (error) throw error;
-};
-
 export const bulkDelete = async (transactionIds: string[]): Promise<void> => {
   const { error } = await supabase.from('transactions').delete().in('id', transactionIds);
   if (error) throw error;

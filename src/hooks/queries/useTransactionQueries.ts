@@ -4,7 +4,6 @@ import {
   bulkCategorize,
   bulkDelete,
   categorizeOne,
-  deleteTransaction,
   getHistory,
   getPending,
   toggleIgnoreInReports,
@@ -69,14 +68,6 @@ export function useBulkCategorize() {
   return useMutation({
     mutationFn: ({ ids, categoryId }: { ids: string[]; categoryId: string }) =>
       bulkCategorize(ids, categoryId),
-    onSuccess: () => invalidateTransactionRelatedQueries(qc),
-  });
-}
-
-export function useDeleteTransaction() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => deleteTransaction(id),
     onSuccess: () => invalidateTransactionRelatedQueries(qc),
   });
 }
