@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist', 'node_modules', 'src/components/ImportModal.tsx', 'src/types/supabase.ts'],
+    ignores: ['dist', 'node_modules', 'src/types/supabase.ts'],
   },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
@@ -33,14 +33,6 @@ export default tseslint.config(
     files: ['src/context/**/*.tsx'],
     rules: {
       'react-refresh/only-export-components': 'off',
-    },
-  },
-  {
-    // Preserve untouched legacy importCsv function inside src/api/settings.ts
-    files: ['src/api/settings.ts'],
-    rules: {
-      'prefer-const': 'off',
-      '@typescript-eslint/no-unused-vars': ['error', { caughtErrors: 'none' }],
     },
   }
 );

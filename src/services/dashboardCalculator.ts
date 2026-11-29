@@ -32,6 +32,11 @@ export interface ComputeDashboardParams {
   endDate: string;
   lastMonthStartDate: string;
   lastMonthEndDate: string;
+  /**
+   * When set, previous-month totals used for trends (prevMonthIncome/Expense/Saved)
+   * only include days 1..cutoff, so a month in progress is compared like-for-like.
+   */
+  comparisonCutoffDay?: number | null;
 }
 
 export interface YearlyTransactionInput {
@@ -56,6 +61,7 @@ export function computeDashboardMetrics(params: ComputeDashboardParams): Dashboa
     endDate,
     lastMonthStartDate,
     lastMonthEndDate,
+    comparisonCutoffDay = null,
   } = params;
 
   const previousMonthBalanceCents = toCents(Number(previousMonthBalance) || 0);
@@ -106,7 +112,12 @@ export function computeDashboardMetrics(params: ComputeDashboardParams): Dashboa
     const isCurrentMonth = tx.date >= startDate && tx.date <= endDate;
 
     if (isLastMonth) {
-      if (amountCents >= 0) {
+      const day = parseInt(tx.date.split('-')[2], 10);
+      const countsForComparison = comparisonCutoffDay === null || day <= comparisonCutoffDay;
+
+      if (!countsForComparison) {
+        // Outside the like-for-like window: skip trend totals only.
+      } else if (amountCents >= 0) {
         if (isSavings) {
           prevMonthSavedCents -= amountCents;
         } else if (!cat || isMainIncome) {
@@ -124,12 +135,10 @@ export function computeDashboardMetrics(params: ComputeDashboardParams): Dashboa
 
       // Daily expenses for previous month (exclude savings and main income)
       if (amountCents < 0 && !isSavings) {
-        const day = parseInt(tx.date.split('-')[2], 10);
         const existing = prevMonthDailyMap.get(day) ?? { day, totalCents: 0 };
         existing.totalCents += expenseCents;
         prevMonthDailyMap.set(day, existing);
       } else if (amountCents >= 0 && cat && !isSavings && !isMainIncome) {
-        const day = parseInt(tx.date.split('-')[2], 10);
         const existing = prevMonthDailyMap.get(day) ?? { day, totalCents: 0 };
         existing.totalCents -= amountCents;
         prevMonthDailyMap.set(day, existing);
@@ -294,6 +303,7 @@ export function computeDashboardMetrics(params: ComputeDashboardParams): Dashboa
     prevMonthIncome: fromCents(prevMonthIncomeCents),
     prevMonthExpense: fromCents(prevMonthExpenseCents),
     prevMonthSaved: fromCents(prevMonthSavedCents),
+    comparisonCutoffDay,
   };
 }
 

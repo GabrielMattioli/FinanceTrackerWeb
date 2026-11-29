@@ -190,12 +190,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      get_balance_before_date: {
-        Args: { target_date: string; user_uuid: string }
+      get_my_balance_before_date: {
+        Args: { target_date: string }
         Returns: number
       }
-      get_min_monthly_main_income: {
-        Args: { user_uuid: string }
+      get_my_min_monthly_main_income: {
+        Args: Record<PropertyKey, never>
         Returns: number
       }
     }

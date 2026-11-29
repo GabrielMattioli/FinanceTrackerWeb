@@ -44,4 +44,6 @@ export interface DashboardData {
   prevMonthIncome: number;
   prevMonthExpense: number;
   prevMonthSaved: number;
+  /** Day of month the prevMonth* totals are cut at (month in progress), or null for full month. */
+  comparisonCutoffDay: number | null;
 }

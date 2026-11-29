@@ -1,3 +1,4 @@
+import type { PostgrestError } from '@supabase/supabase-js';
 import { supabase } from '../supabaseClient';
 import { fetchAllPages, getAuthenticatedUser } from './common';
 import {
@@ -6,45 +7,44 @@ import {
   type DashboardTransactionInput,
   type YearlyTransactionInput,
 } from '../services/dashboardCalculator';
+import { isSameMonth, monthRange, previousMonth, toMonthKey } from '../utils/date';
 import type { DashboardData } from '../types/dashboard';
 import type { YearlyMonthSummary } from '../types/domain';
 
+type PageResult<T> = PromiseLike<{ data: T[] | null; error: PostgrestError | null }>;
+
 export const getDashboardSummary = async (year: number, month: number): Promise<DashboardData> => {
-  const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-  const daysInMonth = new Date(year, month, 0).getDate();
-  const endDate = `${year}-${String(month).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
+  const { start: startDate, end: endDate } = monthRange(year, month);
+  const prev = previousMonth(year, month);
+  const { start: lastMonthStartDate, end: lastMonthEndDate } = monthRange(prev.year, prev.month);
 
-  const lastMonthYear = month === 1 ? year - 1 : year;
-  const lastMonthMonth = month === 1 ? 12 : month - 1;
-  const lastMonthStartDate = `${lastMonthYear}-${String(lastMonthMonth).padStart(2, '0')}-01`;
-  const daysInLastMonth = new Date(lastMonthYear, lastMonthMonth, 0).getDate();
-  const lastMonthEndDate = `${lastMonthYear}-${String(lastMonthMonth).padStart(2, '0')}-${String(daysInLastMonth).padStart(2, '0')}`;
+  // While the selected month is still running, compare it against the same days
+  // of the previous month instead of the whole previous month.
+  const now = new Date();
+  const comparisonCutoffDay = isSameMonth(year, month, now) ? now.getDate() : null;
 
-  const currentMonthStr = `${year}-${String(month).padStart(2, '0')}`;
-  const user = await getAuthenticatedUser();
-  const user_uuid = user.id;
-
-  // Single parallel round-trip (eliminates the previous sequential waterfall)
+  // RLS scopes every query below to the signed-in user; the RPCs use auth.uid().
   const [transactions, prevBalanceRes, minIncomeRes, settingsRes, essentialCatsRes, paidStateRes] =
     await Promise.all([
-      fetchAllPages<DashboardTransactionInput>((from, to) =>
-        supabase
-          .from('transactions')
-          .select('*, categories(id, name, color, is_essential, is_savings, is_main_income)')
-          .gte('date', lastMonthStartDate)
-          .lte('date', endDate)
-          .order('date', { ascending: true })
-          .order('id', { ascending: true })
-          .range(from, to) as unknown as PromiseLike<{ data: DashboardTransactionInput[] | null; error: import('@supabase/supabase-js').PostgrestError | null }>
+      fetchAllPages<DashboardTransactionInput>(
+        (from, to) =>
+          supabase
+            .from('transactions')
+            .select('*, categories(id, name, color, is_essential, is_savings, is_main_income)')
+            .gte('date', lastMonthStartDate)
+            .lte('date', endDate)
+            .order('date', { ascending: true })
+            .order('id', { ascending: true })
+            .range(from, to) as unknown as PageResult<DashboardTransactionInput>
       ),
-      supabase.rpc('get_balance_before_date', { target_date: startDate, user_uuid }),
-      supabase.rpc('get_min_monthly_main_income', { user_uuid }),
-      supabase.from('settings').select('expected_monthly_income').eq('user_id', user_uuid).maybeSingle(),
+      supabase.rpc('get_my_balance_before_date', { target_date: startDate }),
+      supabase.rpc('get_my_min_monthly_main_income'),
+      supabase.from('settings').select('expected_monthly_income').maybeSingle(),
       supabase.from('categories').select('id, name, color').eq('is_essential', true),
       supabase
         .from('category_monthly_state')
         .select('category_id')
-        .eq('month', currentMonthStr)
+        .eq('month', toMonthKey(year, month))
         .eq('is_paid', true),
     ]);
 
@@ -56,9 +56,7 @@ export const getDashboardSummary = async (year: number, month: number): Promise<
 
   const manuallyPaidCategoryIds = new Set<string>();
   for (const row of paidStateRes.data ?? []) {
-    if (row.category_id) {
-      manuallyPaidCategoryIds.add(row.category_id);
-    }
+    if (row.category_id) manuallyPaidCategoryIds.add(row.category_id);
   }
 
   return computeDashboardMetrics({
@@ -72,6 +70,7 @@ export const getDashboardSummary = async (year: number, month: number): Promise<
     endDate,
     lastMonthStartDate,
     lastMonthEndDate,
+    comparisonCutoffDay,
   });
 };
 
@@ -79,15 +78,12 @@ export const getYearlySummary = async (
   year: number,
   categorizedOnly: boolean = false
 ): Promise<{ months: YearlyMonthSummary[] }> => {
-  const startDate = `${year}-01-01`;
-  const endDate = `${year}-12-31`;
-
   const transactions = await fetchAllPages<YearlyTransactionInput>((from, to) => {
     let query = supabase
       .from('transactions')
       .select('date, amount, ignore_in_reports, categories(is_savings, is_main_income)')
-      .gte('date', startDate)
-      .lte('date', endDate)
+      .gte('date', `${year}-01-01`)
+      .lte('date', `${year}-12-31`)
       .order('date', { ascending: true })
       .order('id', { ascending: true })
       .range(from, to);
@@ -96,10 +92,7 @@ export const getYearlySummary = async (
       query = query.not('category_id', 'is', null);
     }
 
-    return query as unknown as PromiseLike<{
-      data: YearlyTransactionInput[] | null;
-      error: import('@supabase/supabase-js').PostgrestError | null;
-    }>;
+    return query as unknown as PageResult<YearlyTransactionInput>;
   });
 
   return { months: computeYearlySummary(transactions, year) };
@@ -111,20 +104,17 @@ export const toggleCategoryPaidState = async (
   month: number,
   isPaid: boolean
 ): Promise<void> => {
-  const monthStr = `${year}-${String(month).padStart(2, '0')}`;
   const user = await getAuthenticatedUser();
 
-  const { error } = await supabase
-    .from('category_monthly_state')
-    .upsert(
-      {
-        category_id: categoryId,
-        month: monthStr,
-        is_paid: isPaid,
-        user_id: user.id,
-      },
-      { onConflict: 'category_id,month,user_id' }
-    );
+  const { error } = await supabase.from('category_monthly_state').upsert(
+    {
+      category_id: categoryId,
+      month: toMonthKey(year, month),
+      is_paid: isPaid,
+      user_id: user.id,
+    },
+    { onConflict: 'category_id,month,user_id' }
+  );
 
   if (error) throw error;
 };

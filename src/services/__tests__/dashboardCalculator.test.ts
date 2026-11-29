@@ -205,6 +205,42 @@ describe('computeDashboardMetrics', () => {
     expect(result.totalExpense).toBe(0.3);
     expect(result.categoryBreakdown[0].total).toBe(0.3);
   });
+
+  it('limits previous-month trend totals to the cutoff day, without touching fixed-expense references', () => {
+    const transactions: DashboardTransactionInput[] = [
+      makeTx({ id: 'p1', date: '2026-04-03', amount: -100, category_id: MARKET_CAT.id, categories: MARKET_CAT }),
+      makeTx({ id: 'p2', date: '2026-04-20', amount: -900, category_id: MARKET_CAT.id, categories: MARKET_CAT }),
+      makeTx({ id: 'p3', date: '2026-04-25', amount: 3000, category_id: SALARY_CAT.id, categories: SALARY_CAT }),
+      makeTx({ id: 'p4', date: '2026-04-28', amount: -1200, category_id: RENT_CAT.id, categories: RENT_CAT }),
+      makeTx({ id: 'c1', date: '2026-05-04', amount: -120, category_id: MARKET_CAT.id, categories: MARKET_CAT }),
+    ];
+
+    const base = {
+      transactions,
+      essentialCategories: [{ id: RENT_CAT.id, name: RENT_CAT.name, color: RENT_CAT.color }],
+      manuallyPaidCategoryIds: new Set<string>(),
+      previousMonthBalance: 0,
+      minMonthlyMainIncome: 0,
+      expectedMonthlyIncomeSetting: 0,
+      startDate: '2026-05-01',
+      endDate: '2026-05-31',
+      lastMonthStartDate: '2026-04-01',
+      lastMonthEndDate: '2026-04-30',
+    };
+
+    const midMonth = computeDashboardMetrics({ ...base, comparisonCutoffDay: 5 });
+    expect(midMonth.comparisonCutoffDay).toBe(5);
+    expect(midMonth.prevMonthExpense).toBe(100);
+    expect(midMonth.prevMonthIncome).toBe(0);
+    // Fixed expenses and the burn-down chart still use the whole previous month
+    expect(midMonth.fixedExpenses[0].lastMonthAmount).toBe(1200);
+    expect(midMonth.prevMonthDailyExpenses.map((d) => d.day)).toEqual([3, 20, 28]);
+
+    const fullMonth = computeDashboardMetrics(base);
+    expect(fullMonth.comparisonCutoffDay).toBeNull();
+    expect(fullMonth.prevMonthExpense).toBe(2200);
+    expect(fullMonth.prevMonthIncome).toBe(3000);
+  });
 });
 
 describe('computeYearlySummary', () => {

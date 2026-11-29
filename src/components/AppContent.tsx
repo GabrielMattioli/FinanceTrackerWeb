@@ -83,13 +83,7 @@ export default function AppContent() {
       </div>
 
       {showImport && (
-        <ImportModal
-          onClose={() => setShowImport(false)}
-          onSuccess={() => {
-            setShowImport(false);
-            handleImportSuccess();
-          }}
-        />
+        <ImportModal onClose={() => setShowImport(false)} onSuccess={handleImportSuccess} />
       )}
 
       <InitialBalanceModal />

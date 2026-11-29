@@ -137,7 +137,7 @@ const Login = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: 'white',
+              color: 'var(--on-accent)',
               marginBottom: '16px',
               boxShadow: '0 4px 12px var(--accent-glow)',
             }}

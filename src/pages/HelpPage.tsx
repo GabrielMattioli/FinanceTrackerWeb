@@ -1,4 +1,4 @@
-import { BookOpen, LayoutDashboard, Clock, History, Tag, Settings, Upload, PieChart, Filter, AlertTriangle, PenTool, Trash2, EyeOff, RotateCcw, Hash } from 'lucide-react';
+import { BookOpen, LayoutDashboard, Clock, History, Tag, Settings, Upload, BarChart3, Filter, AlertTriangle, PenTool, Trash2, EyeOff, RotateCcw, Hash } from 'lucide-react';
 
 export default function HelpPage() {
     return (
@@ -28,9 +28,10 @@ export default function HelpPage() {
                         <div style={{ color: 'var(--text-secondary)', fontSize: 14, lineHeight: 1.6, paddingLeft: '42px' }}>
                             <p style={{ marginBottom: '12px' }}>O Dashboard é a central de controle. Ele resume todas as suas movimentações confirmadas do mês.</p>
                             <ul style={{ paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px' }}>
-                                <li><strong>Cartões de Resumo:</strong> Exibem de forma rápida o total de Receitas, Despesas e o Saldo final do mês.</li>
-                                <li><strong>Gráfico de Categoria <PieChart size={14} style={{ display: 'inline', verticalAlign: 'middle' }} />:</strong> Ótimo para identificar para onde a maior parte do seu dinheiro está indo.</li>
-                                <li><strong>Gráfico de Evolução:</strong> Permite visualizar as entradas e saídas ao longo do tempo (dias ou meses), ajudando a identificar padrões de comportamento financeiro.</li>
+                                <li><strong>Cartões de Resumo:</strong> Exibem o total de Entradas, Saídas e o valor Poupado no mês (e o Saldo Líquido em meses já encerrados). A porcentagem compara com o mês anterior; no mês em andamento, a comparação é feita com os mesmos dias do mês passado.</li>
+                                <li><strong>Detalhamento por Categoria <BarChart3 size={14} style={{ display: 'inline', verticalAlign: 'middle' }} />:</strong> Barras com o gasto de cada categoria. Clique em uma barra para abrir o Histórico já filtrado por ela.</li>
+                                <li><strong>Ritmo de Gastos:</strong> Gasto acumulado dia a dia no mês selecionado, comparado com o mesmo período do mês anterior.</li>
+                                <li><strong>Contas Fixas:</strong> Acompanha as categorias essenciais usando o gasto do mês anterior como referência. Você pode marcar uma conta como paga manualmente.</li>
                                 <li><strong>Saúde Financeira:</strong> Avalia automaticamente como está o seu mês projetando entradas futuras e subtraindo suas contas fixas. A barra colorida exibe o seu nível de comprometimento com cores diferentes, indo do Verde (Excelente) ao Vermelho (Crítico).</li>
                                 <li><strong>Filtros Rápidos <Filter size={14} style={{ display: 'inline', verticalAlign: 'middle' }} />:</strong> No topo da tela, você pode facilmente trocar de mês e ano para comparar seus resultados atuais com os anteriores.</li>
                             </ul>
@@ -54,7 +55,7 @@ export default function HelpPage() {
                             <ul style={{ paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                 <li><strong>Como usar:</strong> Clique no botão "Importar", selecione o arquivo gerado pelo seu banco e aguarde.</li>
                                 <li><strong>Formatos suportados:</strong> O sistema suporta <strong>APENAS</strong> arquivos no formato CSV.</li>
-                                <li><strong>O que acontece:</strong> O sistema lê o arquivo e cria registros em massa que vão diretamente para a aba "Pendentes". Seu saldo não é afetado neste momento.</li>
+                                <li><strong>O que acontece:</strong> O sistema lê o arquivo e cria as transações. As que batem com uma regra automática já entram categorizadas no Histórico; as demais vão para a aba "Pendentes". Transações que já existem (mesma data, descrição e valor) são ignoradas, então você pode importar o mesmo extrato de novo sem duplicar.</li>
                             </ul>
                             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', backgroundColor: 'rgba(255, 171, 0, 0.1)', padding: '12px', borderRadius: '6px' }}>
                                 <AlertTriangle size={16} color="#FFAB00" style={{ flexShrink: 0, marginTop: '2px' }} />

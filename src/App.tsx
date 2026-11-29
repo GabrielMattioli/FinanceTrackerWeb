@@ -10,8 +10,6 @@ import ProtectedRoute from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { queryClient } from './lib/queryClient';
 
-import './index.css';
-
 const Login = lazy(() => import('./pages/Login'));
 const AppContent = lazy(() => import('./components/AppContent'));
 

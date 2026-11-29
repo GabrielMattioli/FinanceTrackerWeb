@@ -19,14 +19,14 @@ function getTrend(current: number, previous: number, invertFavorable = false): T
     return { pct: Math.abs(pct), direction, favorable };
 }
 
-function TrendBadge({ trend }: { trend: TrendInfo | null }) {
+function TrendBadge({ trend, comparisonLabel }: { trend: TrendInfo | null; comparisonLabel: string }) {
     if (!trend || trend.direction === 'neutral') return null;
 
-    const color = trend.favorable ? '#10b981' : '#f43f5e';
+    const color = trend.favorable ? 'var(--income)' : 'var(--expense)';
     const Icon = trend.direction === 'up' ? TrendingUp : TrendingDown;
 
     return (
-        <div style={{
+        <div title={comparisonLabel} style={{
             display: 'inline-flex',
             alignItems: 'center',
             gap: 3,
@@ -35,18 +35,20 @@ function TrendBadge({ trend }: { trend: TrendInfo | null }) {
             color,
             marginTop: 4,
         }}>
-            <Icon size={12} />
+            <Icon size={12} aria-hidden="true" />
             {trend.pct.toFixed(1)}%
+            <span className="sr-only"> {comparisonLabel}</span>
         </div>
     );
 }
 
-function StatCard({ label, value, type, baseCurrency, trend = null, note = null }: {
+function StatCard({ label, value, type, baseCurrency, trend = null, comparisonLabel = '', note = null }: {
     label: string;
     value: number;
     type: string;
     baseCurrency: string;
     trend?: TrendInfo | null;
+    comparisonLabel?: string;
     note?: string | null;
 }) {
     const icon = type === 'income' ? '↑' : type === 'expense' ? '↓' : type === 'accumulated' ? '∑' : type === 'saved' ? '★' : '≈';
@@ -56,7 +58,7 @@ function StatCard({ label, value, type, baseCurrency, trend = null, note = null 
             <div className="stat-info">
                 <div className="stat-label">{label}</div>
                 <div className="stat-value">{formatCurrencyValue(value, baseCurrency)}</div>
-                <TrendBadge trend={trend} />
+                <TrendBadge trend={trend} comparisonLabel={comparisonLabel} />
                 {note && <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 4 }}>{note}</div>}
             </div>
         </div>
@@ -76,11 +78,16 @@ export default function StatGrid({ data, baseCurrency, year, month }: { data: Da
     const expenseTrend = getTrend(data?.totalExpense ?? 0, data?.prevMonthExpense ?? 0, true);
     const savedTrend = getTrend(data?.totalSaved ?? 0, data?.prevMonthSaved ?? 0);
 
+    const cutoff = data?.comparisonCutoffDay ?? null;
+    const comparisonLabel = cutoff
+        ? `vs. dias 1–${cutoff} do mês anterior`
+        : 'vs. mês anterior';
+
     return (
         <div className="stat-grid">
-            <StatCard label="Total de Entradas" value={data?.totalIncome ?? 0} type="income" baseCurrency={baseCurrency} trend={incomeTrend} />
-            <StatCard label="Total de Saídas" value={data?.totalExpense ?? 0} type="expense" baseCurrency={baseCurrency} trend={expenseTrend} />
-            <StatCard label="Total Poupado" value={data?.totalSaved ?? 0} type="saved" baseCurrency={baseCurrency} trend={savedTrend} />
+            <StatCard label="Total de Entradas" value={data?.totalIncome ?? 0} type="income" baseCurrency={baseCurrency} trend={incomeTrend} comparisonLabel={comparisonLabel} />
+            <StatCard label="Total de Saídas" value={data?.totalExpense ?? 0} type="expense" baseCurrency={baseCurrency} trend={expenseTrend} comparisonLabel={comparisonLabel} />
+            <StatCard label="Total Poupado" value={data?.totalSaved ?? 0} type="saved" baseCurrency={baseCurrency} trend={savedTrend} comparisonLabel={comparisonLabel} />
             {isPastMonth && (
                 <StatCard
                     label="Saldo Líquido"
