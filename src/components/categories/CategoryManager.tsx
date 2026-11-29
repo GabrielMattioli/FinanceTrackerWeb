@@ -1,7 +1,8 @@
-import { useState, useMemo, useEffect, type CSSProperties, type FormEvent } from 'react';
+import { useState, useMemo, useEffect, type CSSProperties } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { CategoryModal } from './CategoryModal';
+import { CATEGORY_KIND_INFO, CATEGORY_KIND_ORDER } from './categoryKinds';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import {
   useBulkDeleteCategories,
@@ -10,7 +11,7 @@ import {
   useDeleteCategory,
   useUpdateCategory,
 } from '../../hooks/queries/useCategoryQueries';
-import type { Category } from '../../types/domain';
+import type { Category, CategoryInput } from '../../types/domain';
 
 type ConfirmState =
   | { type: 'single'; id: string; name: string }
@@ -24,14 +25,9 @@ export default function CategoryManager() {
   const deleteMutation = useDeleteCategory();
   const bulkDeleteMutation = useBulkDeleteCategories();
 
-  const [name, setName] = useState('');
-  const [color, setColor] = useState('#6366f1');
-  const [isEssential, setIsEssential] = useState(false);
-  const [isSavings, setIsSavings] = useState(false);
-  const [isMainIncome, setIsMainIncome] = useState(false);
-  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  /** 'new' = creating; a Category = editing it; null = modal closed. */
+  const [modalTarget, setModalTarget] = useState<Category | 'new' | null>(null);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
 
   useEffect(() => {
@@ -43,49 +39,20 @@ export default function CategoryManager() {
   const saving = createMutation.isPending || updateMutation.isPending;
   const deleting = deleteMutation.isPending || bulkDeleteMutation.isPending;
 
-  const resetForm = () => {
-    setEditingCategoryId(null);
-    setName('');
-    setColor('#6366f1');
-    setIsEssential(false);
-    setIsSavings(false);
-    setIsMainIncome(false);
-    setIsModalOpen(false);
-  };
-
-  const handleSaveCategory = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return;
+  const handleSaveCategory = async (dto: CategoryInput) => {
     try {
-      const payload = {
-        name: name.trim(),
-        color,
-        isEssential,
-        isSavings,
-        isMainIncome,
-      };
-      if (editingCategoryId) {
-        await updateMutation.mutateAsync({ id: editingCategoryId, dto: payload });
+      if (modalTarget && modalTarget !== 'new') {
+        await updateMutation.mutateAsync({ id: modalTarget.id, dto });
         toast.success('Categoria atualizada!');
       } else {
-        await createMutation.mutateAsync(payload);
+        await createMutation.mutateAsync(dto);
         toast.success('Categoria criada!');
       }
-      resetForm();
+      setModalTarget(null);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Erro ao salvar categoria.';
       toast.error(message);
     }
-  };
-
-  const handleEditCategory = (c: Category) => {
-    setEditingCategoryId(c.id);
-    setName(c.name);
-    setColor(c.color || '#6366f1');
-    setIsEssential(c.isEssential);
-    setIsSavings(c.isSavings);
-    setIsMainIncome(c.isMainIncome);
-    setIsModalOpen(true);
   };
 
   const handleConfirmDelete = async () => {
@@ -114,34 +81,16 @@ export default function CategoryManager() {
     );
   };
 
-  const groupedCategories = useMemo(() => {
-    return [
-      {
-        id: 'income',
-        name: 'Entradas Principais',
-        icon: '💰',
-        items: categories.filter((c) => c.isMainIncome),
-      },
-      {
-        id: 'essential',
-        name: 'Despesas Essenciais',
-        icon: '🏠',
-        items: categories.filter((c) => c.isEssential && !c.isMainIncome),
-      },
-      {
-        id: 'savings',
-        name: 'Economias & Investimentos',
-        icon: '📈',
-        items: categories.filter((c) => c.isSavings && !c.isEssential && !c.isMainIncome),
-      },
-      {
-        id: 'others',
-        name: 'Outras Categorias',
-        icon: '🏷️',
-        items: categories.filter((c) => !c.isMainIncome && !c.isEssential && !c.isSavings),
-      },
-    ].filter((g) => g.items.length > 0);
-  }, [categories]);
+  const groupedCategories = useMemo(
+    () =>
+      CATEGORY_KIND_ORDER.map((kind) => ({
+        id: kind,
+        name: CATEGORY_KIND_INFO[kind].groupTitle,
+        icon: CATEGORY_KIND_INFO[kind].groupIcon,
+        items: categories.filter((c) => c.kind === kind),
+      })).filter((g) => g.items.length > 0),
+    [categories]
+  );
 
   return (
     <div className="settings-layout">
@@ -169,7 +118,7 @@ export default function CategoryManager() {
             <button
               type="button"
               className="btn btn-sm btn-primary"
-              onClick={() => setIsModalOpen(true)}
+              onClick={() => setModalTarget('new')}
             >
               <Plus size={16} /> Nova
             </button>
@@ -218,7 +167,7 @@ export default function CategoryManager() {
                         <button
                           type="button"
                           className="entity-chip-body"
-                          onClick={() => handleEditCategory(c)}
+                          onClick={() => setModalTarget(c)}
                           title="Clique para editar"
                         >
                           <span className="category-dot" style={{ background: catColor }} />
@@ -243,23 +192,16 @@ export default function CategoryManager() {
         )}
       </div>
 
-      <CategoryModal
-        isOpen={isModalOpen}
-        isEditing={Boolean(editingCategoryId)}
-        name={name}
-        setName={setName}
-        color={color}
-        setColor={setColor}
-        isEssential={isEssential}
-        setIsEssential={setIsEssential}
-        isSavings={isSavings}
-        setIsSavings={setIsSavings}
-        isMainIncome={isMainIncome}
-        setIsMainIncome={setIsMainIncome}
-        saving={saving}
-        onSave={handleSaveCategory}
-        onClose={resetForm}
-      />
+      {modalTarget && (
+        <CategoryModal
+          key={modalTarget === 'new' ? 'new' : modalTarget.id}
+          isOpen
+          category={modalTarget === 'new' ? null : modalTarget}
+          saving={saving}
+          onSubmit={(dto) => void handleSaveCategory(dto)}
+          onClose={() => setModalTarget(null)}
+        />
+      )}
 
       <ConfirmDialog
         isOpen={confirmState !== null}

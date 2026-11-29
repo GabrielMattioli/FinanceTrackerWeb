@@ -23,45 +23,35 @@ const SALARY_CAT = {
   id: 'cat-salary',
   name: 'Salário',
   color: '#10b981',
-  is_essential: false,
-  is_savings: false,
-  is_main_income: true,
+  kind: 'income',
 };
 
 const RENT_CAT = {
   id: 'cat-rent',
   name: 'Aluguel',
   color: '#ef4444',
-  is_essential: true,
-  is_savings: false,
-  is_main_income: false,
+  kind: 'essential',
 };
 
 const INTERNET_CAT = {
   id: 'cat-internet',
   name: 'Internet',
   color: '#3b82f6',
-  is_essential: true,
-  is_savings: false,
-  is_main_income: false,
+  kind: 'essential',
 };
 
 const MARKET_CAT = {
   id: 'cat-market',
   name: 'Mercado',
   color: '#f59e0b',
-  is_essential: false,
-  is_savings: false,
-  is_main_income: false,
+  kind: 'variable',
 };
 
 const SAVINGS_CAT = {
   id: 'cat-savings',
   name: 'Investimentos',
   color: '#6366f1',
-  is_essential: false,
-  is_savings: true,
-  is_main_income: false,
+  kind: 'savings',
 };
 
 describe('computeDashboardMetrics', () => {

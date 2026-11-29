@@ -29,7 +29,7 @@ export const getDashboardSummary = async (year: number, month: number): Promise<
         (from, to) =>
           supabase
             .from('transactions')
-            .select('*, categories(id, name, color, is_essential, is_savings, is_main_income)')
+            .select('*, categories(id, name, color, kind)')
             .gte('date', lastMonthStartDate)
             .lte('date', endDate)
             .order('date', { ascending: true })
@@ -39,7 +39,7 @@ export const getDashboardSummary = async (year: number, month: number): Promise<
       supabase.rpc('get_my_balance_before_date', { target_date: startDate }),
       supabase.rpc('get_my_min_monthly_main_income'),
       supabase.from('settings').select('expected_monthly_income').maybeSingle(),
-      supabase.from('categories').select('id, name, color').eq('is_essential', true),
+      supabase.from('categories').select('id, name, color').eq('kind', 'essential'),
       supabase
         .from('category_monthly_state')
         .select('category_id')

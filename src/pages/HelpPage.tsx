@@ -112,7 +112,7 @@ export default function HelpPage() {
                         <div style={{ color: 'var(--text-secondary)', fontSize: 14, lineHeight: 1.6, paddingLeft: '42px' }}>
                             <p style={{ marginBottom: '12px' }}>Um bom controle financeiro depende de uma boa categorização. Aqui você gerencia isso e cria automações.</p>
                             <ul style={{ paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                <li><strong>Criando e Editando <PenTool size={14} style={{ display: 'inline', verticalAlign: 'middle' }} />:</strong> Crie novas categorias definindo um nome, uma cor, e o Tipo (se é uma categoria para despesas essenciais, economias ou investimentos).</li>
+                                <li><strong>Criando e Editando <PenTool size={14} style={{ display: 'inline', verticalAlign: 'middle' }} />:</strong> Crie novas categorias definindo um nome, uma cor e um único Tipo: Entrada Principal (salário), Despesa Essencial (contas fixas do mês), Economia ou Investimento (não conta como gasto) ou Despesa Variável (todo o resto).</li>
                                 <li><strong>Categorização Automática (Regras) <Hash size={14} style={{ display: 'inline', verticalAlign: 'middle' }} />:</strong> Na aba de automação, você pode criar regras para que futuras transações sejam categorizadas automaticamente com base em palavras-chave na descrição (ex: "UBER" &rarr; Transporte).</li>
                                 <li><strong>Evite Excesso:</strong> Cuidado para não criar categorias muito específicas. Prefira grupos como "Delivery", "Mercado", "Lazer", "Transporte", etc.</li>
                             </ul>

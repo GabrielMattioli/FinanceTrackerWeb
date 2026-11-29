@@ -1,14 +1,12 @@
 import type { DashboardData, FixedExpense } from '../types/dashboard';
-import type { TransactionRow, YearlyMonthSummary } from '../types/domain';
+import { toCategoryKind, type TransactionRow, type YearlyMonthSummary } from '../types/domain';
 import { fromCents, roundCurrency, toCents } from '../utils/money';
 
 export interface DashboardCategoryJoin {
   id: string;
   name: string;
   color: string | null;
-  is_essential: boolean | null;
-  is_savings: boolean | null;
-  is_main_income: boolean | null;
+  kind: string;
 }
 
 export interface DashboardTransactionInput extends TransactionRow {
@@ -103,9 +101,10 @@ export function computeDashboardMetrics(params: ComputeDashboardParams): Dashboa
     const isExpense = amountCents < 0;
     const expenseCents = isExpense ? Math.abs(amountCents) : 0;
     const cat = tx.categories;
-    const isEssential = Boolean(cat?.is_essential);
-    const isSavings = Boolean(cat?.is_savings);
-    const isMainIncome = Boolean(cat?.is_main_income);
+    const kind = cat ? toCategoryKind(cat.kind) : null;
+    const isEssential = kind === 'essential';
+    const isSavings = kind === 'savings';
+    const isMainIncome = kind === 'income';
 
     const isLastMonth = tx.date >= lastMonthStartDate && tx.date <= lastMonthEndDate;
     const isCurrentMonth = tx.date >= startDate && tx.date <= endDate;

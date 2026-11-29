@@ -11,18 +11,28 @@ export interface CategorySummary {
   color: string | null;
 }
 
-export interface Category extends CategoryRow {
-  isEssential: boolean;
-  isSavings: boolean;
-  isMainIncome: boolean;
+/**
+ * What a category means for the dashboard. Exactly one per category:
+ * - income: main income source (counts as "Entradas", drives the expected income)
+ * - essential: fixed monthly bill (tracked in "Contas Fixas")
+ * - savings: money set aside or invested (counts as "Poupado", not as spending)
+ * - variable: every other expense
+ */
+export const CATEGORY_KINDS = ['income', 'essential', 'savings', 'variable'] as const;
+export type CategoryKind = (typeof CATEGORY_KINDS)[number];
+
+export function toCategoryKind(value: string | null | undefined): CategoryKind {
+  return CATEGORY_KINDS.includes(value as CategoryKind) ? (value as CategoryKind) : 'variable';
+}
+
+export interface Category extends Omit<CategoryRow, 'kind'> {
+  kind: CategoryKind;
 }
 
 export interface CategoryInput {
   name: string;
   color: string;
-  isEssential: boolean;
-  isSavings: boolean;
-  isMainIncome: boolean;
+  kind: CategoryKind;
 }
 
 export interface CategoryRule extends CategoryRuleRow {

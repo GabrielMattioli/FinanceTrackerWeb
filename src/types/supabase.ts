@@ -23,6 +23,7 @@ export type Database = {
           is_essential: boolean | null
           is_main_income: boolean | null
           is_savings: boolean | null
+          kind: string
           name: string
           user_id: string
         }
@@ -34,6 +35,7 @@ export type Database = {
           is_essential?: boolean | null
           is_main_income?: boolean | null
           is_savings?: boolean | null
+          kind?: string
           name: string
           user_id?: string
         }
@@ -45,6 +47,7 @@ export type Database = {
           is_essential?: boolean | null
           is_main_income?: boolean | null
           is_savings?: boolean | null
+          kind?: string
           name?: string
           user_id?: string
         }

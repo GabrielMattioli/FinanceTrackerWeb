@@ -1,7 +1,10 @@
-import React, { useRef } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Plus, Edit2 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
+import { CATEGORY_KIND_INFO, CATEGORY_KIND_ORDER } from './categoryKinds';
+import type { Category, CategoryInput, CategoryKind } from '../../types/domain';
 
+const DEFAULT_COLOR = '#6366f1';
 const DEFAULT_COLORS = [
   '#ef4444', '#f43f5e', '#ec4899',
   '#f97316', '#f59e0b', '#eab308',
@@ -13,65 +16,46 @@ const DEFAULT_COLORS = [
 
 interface CategoryModalProps {
   isOpen: boolean;
-  isEditing: boolean;
-  name: string;
-  setName: (val: string) => void;
-  color: string;
-  setColor: (val: string) => void;
-  isEssential: boolean;
-  setIsEssential: (val: boolean) => void;
-  isSavings: boolean;
-  setIsSavings: (val: boolean) => void;
-  isMainIncome: boolean;
-  setIsMainIncome: (val: boolean) => void;
+  /** Category being edited; null/undefined creates a new one. */
+  category?: Category | null;
   saving: boolean;
-  onSave: (e: React.FormEvent) => void;
+  onSubmit: (dto: CategoryInput) => void;
   onClose: () => void;
 }
 
-export function CategoryModal({
-  isOpen,
-  isEditing,
-  name,
-  setName,
-  color,
-  setColor,
-  isEssential,
-  setIsEssential,
-  isSavings,
-  setIsSavings,
-  isMainIncome,
-  setIsMainIncome,
-  saving,
-  onSave,
-  onClose,
-}: CategoryModalProps) {
+/** Mount with a `key` per category so the form resets when switching between them. */
+export function CategoryModal({ isOpen, category, saving, onSubmit, onClose }: CategoryModalProps) {
+  const [name, setName] = useState(category?.name ?? '');
+  const [color, setColor] = useState(category?.color || DEFAULT_COLOR);
+  const [kind, setKind] = useState<CategoryKind>(category?.kind ?? 'variable');
   const colorRef = useRef<HTMLInputElement>(null);
+  const isEditing = Boolean(category);
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (trimmed) onSubmit({ name: trimmed, color, kind });
+  };
 
   return (
     <Modal
       isOpen={isOpen}
       title={isEditing ? 'Editar Categoria' : 'Nova Categoria'}
       onClose={onClose}
-      maxWidth={500}
+      maxWidth={520}
       footer={
         <>
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             Cancelar
           </button>
-          <button
-            type="submit"
-            form="category-form"
-            className="btn btn-primary"
-            disabled={!name.trim() || saving}
-          >
+          <button type="submit" form="category-form" className="btn btn-primary" disabled={!name.trim() || saving}>
             {saving ? <span className="spinner" /> : isEditing ? <Edit2 size={15} /> : <Plus size={15} />}
             {isEditing ? 'Salvar' : 'Criar'}
           </button>
         </>
       }
     >
-      <form id="category-form" onSubmit={onSave}>
+      <form id="category-form" onSubmit={handleSubmit}>
         <div className="form-group">
           <label className="label" htmlFor="category-name-input">
             Nome
@@ -98,10 +82,7 @@ export function CategoryModal({
                 onClick={() => setColor(c)}
                 aria-label={`Selecionar cor ${c}`}
                 aria-pressed={color === c}
-                style={{
-                  background: c,
-                  boxShadow: color === c ? `0 0 0 2px ${c}` : 'none',
-                }}
+                style={{ background: c, boxShadow: color === c ? `0 0 0 2px ${c}` : 'none' }}
               />
             ))}
             <button
@@ -133,61 +114,27 @@ export function CategoryModal({
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12, marginTop: 16 }}>
-          <label className={`option-card ${isEssential ? 'active-accent' : ''}`}>
-            <input
-              type="checkbox"
-              className="custom-checkbox"
-              checked={isEssential}
-              onChange={(e) => setIsEssential(e.target.checked)}
-              style={{ '--checkbox-color': 'var(--accent)', marginTop: 2 } as React.CSSProperties}
-            />
-            <div style={{ flex: 1 }}>
-              <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
-                Despesa Essencial
-              </span>
-              <span style={{ display: 'block', marginTop: 4, fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.4 }}>
-                Despesas fixas cobradas todos os meses.
-              </span>
-            </div>
-          </label>
-
-          <label className={`option-card ${isSavings ? 'active-savings' : ''}`}>
-            <input
-              type="checkbox"
-              className="custom-checkbox"
-              checked={isSavings}
-              onChange={(e) => setIsSavings(e.target.checked)}
-              style={{ '--checkbox-color': 'var(--income)', marginTop: 2 } as React.CSSProperties}
-            />
-            <div style={{ flex: 1 }}>
-              <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
-                Economia ou Investimento
-              </span>
-              <span style={{ display: 'block', marginTop: 4, fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.4 }}>
-                Identifica valores poupados ou investidos.
-              </span>
-            </div>
-          </label>
-
-          <label className={`option-card ${isMainIncome ? 'active-income' : ''}`}>
-            <input
-              type="checkbox"
-              className="custom-checkbox"
-              checked={isMainIncome}
-              onChange={(e) => setIsMainIncome(e.target.checked)}
-              style={{ '--checkbox-color': 'var(--warning)', marginTop: 2 } as React.CSSProperties}
-            />
-            <div style={{ flex: 1 }}>
-              <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
-                Entrada Principal
-              </span>
-              <span style={{ display: 'block', marginTop: 4, fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.4 }}>
-                Considerada a fonte principal de receita.
-              </span>
-            </div>
-          </label>
-        </div>
+        <fieldset className="kind-picker">
+          <legend className="label">Tipo</legend>
+          {CATEGORY_KIND_ORDER.map((value) => {
+            const info = CATEGORY_KIND_INFO[value];
+            return (
+              <label key={value} className={`option-card ${kind === value ? info.activeClass : ''}`}>
+                <input
+                  type="radio"
+                  name="category-kind"
+                  value={value}
+                  checked={kind === value}
+                  onChange={() => setKind(value)}
+                />
+                <span>
+                  <span className="option-card-title">{info.label}</span>
+                  <span className="option-card-hint">{info.hint}</span>
+                </span>
+              </label>
+            );
+          })}
+        </fieldset>
       </form>
     </Modal>
   );
