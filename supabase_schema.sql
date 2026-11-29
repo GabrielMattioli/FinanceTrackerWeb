@@ -11,10 +11,8 @@ CREATE TABLE categories (
   id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
   name text NOT NULL,
   color text,
-  is_essential boolean DEFAULT false,
-  is_savings boolean DEFAULT false,
-  is_main_income boolean DEFAULT false,
-  expected_amount numeric,
+  -- income = entrada principal, essential = conta fixa, savings = economia, variable = demais gastos
+  kind text NOT NULL DEFAULT 'variable' CHECK (kind IN ('income', 'essential', 'savings', 'variable')),
   user_id uuid REFERENCES auth.users(id) DEFAULT auth.uid() NOT NULL,
   created_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT NULL
 );
@@ -65,6 +63,8 @@ CREATE INDEX transactions_user_date_idx ON transactions (user_id, date);
 CREATE INDEX transactions_user_category_idx ON transactions (user_id, category_id);
 CREATE INDEX categories_user_idx ON categories (user_id);
 CREATE INDEX category_rules_user_idx ON category_rules (user_id);
+-- Uma regra por palavra-chave e usuário (ignorando maiúsculas e espaços nas pontas).
+CREATE UNIQUE INDEX category_rules_user_keyword_key ON category_rules (user_id, lower(btrim(keyword)));
 
 -- Row Level Security (RLS)
 -- `(select auth.uid())` é avaliado uma vez por consulta, e não uma vez por linha.

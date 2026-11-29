@@ -18,11 +18,7 @@ export type Database = {
         Row: {
           color: string | null
           created_at: string
-          expected_amount: number | null
           id: string
-          is_essential: boolean | null
-          is_main_income: boolean | null
-          is_savings: boolean | null
           kind: string
           name: string
           user_id: string
@@ -30,11 +26,7 @@ export type Database = {
         Insert: {
           color?: string | null
           created_at?: string
-          expected_amount?: number | null
           id?: string
-          is_essential?: boolean | null
-          is_main_income?: boolean | null
-          is_savings?: boolean | null
           kind?: string
           name: string
           user_id?: string
@@ -42,11 +34,7 @@ export type Database = {
         Update: {
           color?: string | null
           created_at?: string
-          expected_amount?: number | null
           id?: string
-          is_essential?: boolean | null
-          is_main_income?: boolean | null
-          is_savings?: boolean | null
           kind?: string
           name?: string
           user_id?: string
