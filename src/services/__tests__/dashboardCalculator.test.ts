@@ -12,6 +12,7 @@ const makeTx = (overrides: Partial<DashboardTransactionInput>): DashboardTransac
   description: 'Test Tx',
   amount: -100,
   category_id: null,
+  account_id: null,
   user_id: 'user-1',
   ignore_in_reports: false,
   created_at: '2026-05-05T10:00:00Z',

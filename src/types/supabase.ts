@@ -1,3 +1,6 @@
+// Generated from the production database schema (Supabase type generator).
+// Regenerate instead of editing by hand when the schema changes.
+
 export type Json =
   | string
   | number
@@ -10,10 +13,40 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.18"
   }
   public: {
     Tables: {
+      accounts: {
+        Row: {
+          bank_name: string | null
+          color: string | null
+          created_at: string
+          id: string
+          initial_balance: number
+          name: string
+          user_id: string
+        }
+        Insert: {
+          bank_name?: string | null
+          color?: string | null
+          created_at?: string
+          id?: string
+          initial_balance?: number
+          name: string
+          user_id?: string
+        }
+        Update: {
+          bank_name?: string | null
+          color?: string | null
+          created_at?: string
+          id?: string
+          initial_balance?: number
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       categories: {
         Row: {
           color: string | null
@@ -112,31 +145,32 @@ export type Database = {
         Row: {
           base_currency: string | null
           expected_monthly_income: number | null
-          initial_balance: number | null
           has_seen_onboarding: boolean | null
           id: number
+          initial_balance: number | null
           user_id: string
         }
         Insert: {
           base_currency?: string | null
           expected_monthly_income?: number | null
-          initial_balance?: number | null
           has_seen_onboarding?: boolean | null
           id?: number
+          initial_balance?: number | null
           user_id?: string
         }
         Update: {
           base_currency?: string | null
           expected_monthly_income?: number | null
-          initial_balance?: number | null
           has_seen_onboarding?: boolean | null
           id?: number
+          initial_balance?: number | null
           user_id?: string
         }
         Relationships: []
       }
       transactions: {
         Row: {
+          account_id: string | null
           amount: number
           category_id: string | null
           created_at: string
@@ -147,6 +181,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          account_id?: string | null
           amount: number
           category_id?: string | null
           created_at?: string
@@ -157,6 +192,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          account_id?: string | null
           amount?: number
           category_id?: string | null
           created_at?: string
@@ -167,6 +203,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "transactions_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "transactions_category_id_fkey"
             columns: ["category_id"]
@@ -181,26 +224,34 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_account_balance_before_date: {
+        Args: { p_account_id: string; target_date: string; user_uuid: string }
+        Returns: number
+      }
+      get_balance_before_date: {
+        Args: { target_date: string; user_uuid: string }
+        Returns: number
+      }
       get_my_balance_before_date: {
         Args: { target_date: string }
         Returns: number
       }
-      get_my_min_monthly_main_income: {
-        Args: Record<PropertyKey, never>
-        Returns: number
+      get_my_min_monthly_main_income: { Args: never; Returns: number }
+      get_my_monthly_summary: {
+        Args: { p_categorized_only?: boolean; p_year: number }
+        Returns: {
+          has_data: boolean
+          month: number
+          net_balance: number
+          total_expense: number
+          total_income: number
+        }[]
       }
       save_category_rule: {
-        Args: { p_keyword: string; p_category_id: string; p_rule_id?: string }
-        Returns: { rule_id: string; applied_count: number }[]
-      }
-      get_my_monthly_summary: {
-        Args: { p_year: number; p_categorized_only?: boolean }
+        Args: { p_category_id: string; p_keyword: string; p_rule_id?: string }
         Returns: {
-          month: number
-          total_income: number
-          total_expense: number
-          net_balance: number
-          has_data: boolean
+          applied_count: number
+          rule_id: string
         }[]
       }
     }

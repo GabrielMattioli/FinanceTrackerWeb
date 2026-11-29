@@ -1,0 +1,3 @@
+# The CSP in vercel.json allows the inline script in index.html by its hash,
+# which is computed over LF line endings (what Vercel builds from).
+index.html text eol=lf

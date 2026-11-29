@@ -5,6 +5,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <!-- Allowed by hash in the CSP (vercel.json); tests/csp.test.ts fails if it changes. -->
     <script>
       try {
         var stored = localStorage.getItem('color-scheme') || localStorage.getItem('theme');

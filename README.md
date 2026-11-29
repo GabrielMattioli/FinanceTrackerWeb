@@ -1,74 +1,64 @@
 # Finance Tracker Web
 
-A modern, responsive, and secure personal finance tracking application built with React, TypeScript, and Supabase.
+Controle financeiro pessoal a partir dos extratos do banco: importe o CSV, categorize o que entrou e saiu e acompanhe o mês no dashboard.
 
-## ✨ Features
+Feito com React, TypeScript e Supabase. Interface em português.
 
-- **User Authentication**: Secure signup and login using Supabase Auth.
-- **Transaction Management**: Easily add, edit, and categorize your income and expenses.
-- **Custom Categories**: Create customized categories with colors, mark them as essential or savings, and set expected amounts.
-- **Auto-Categorization Rules**: Set up keywords to automatically categorize new transactions based on their descriptions.
-- **Analytics & Reporting**: Interactive charts and data visualizations using Recharts to help you understand your spending habits.
-- **Secure by Default**: Built on Supabase with Row Level Security (RLS) ensuring that users can only access their own data.
+## Funcionalidades
 
-## 🛠️ Tech Stack
+- **Importação de extratos CSV** — N26, Nubank e Sparkasse (Excel CSV-CAMT V2/V8) são reconhecidos automaticamente; outros formatos permitem escolher as colunas. Transações já importadas são ignoradas, então o mesmo extrato pode ser importado de novo sem duplicar.
+- **Pendentes** — o que ainda não tem categoria fica numa fila para categorizar uma a uma ou em lote.
+- **Regras automáticas** — palavras-chave que categorizam transações na importação e nas pendentes.
+- **Categorias com tipo** — Entrada principal, Despesa essencial (contas fixas), Economia/Investimento ou Despesa variável.
+- **Dashboard** — entradas, saídas e valor poupado do mês com comparação ao mesmo período do mês anterior, margem de segurança ("livre para gastar"), acompanhamento das contas fixas, ritmo de gastos e gasto por categoria.
+- **Histórico** — filtros por mês, categoria, tipo e status, busca e ordenação; todos os filtros ficam na URL.
+- **Tema claro/escuro** e layout responsivo.
 
-- **Frontend Framework**: [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
-- **Build Tool**: [Vite 8](https://vitejs.dev/)
-- **Routing**: [React Router](https://reactrouter.com/)
-- **Backend / Database**: [Supabase](https://supabase.com/) (PostgreSQL + Auth)
-- **Charts**: [Recharts](https://recharts.org/)
-- **Icons**: [Lucide React](https://lucide.dev/)
-- **Notifications**: [React Hot Toast](https://react-hot-toast.com/)
+## Stack
 
-## 🚀 Getting Started
+- [React 19](https://react.dev/) + TypeScript, [Vite 8](https://vite.dev/)
+- [TanStack Query](https://tanstack.com/query) para dados do servidor
+- [Supabase](https://supabase.com/) (PostgreSQL, Auth e Row Level Security)
+- [Recharts](https://recharts.org/), [Lucide](https://lucide.dev/), [React Hot Toast](https://react-hot-toast.com/)
+- [Vitest](https://vitest.dev/) e ESLint; deploy na [Vercel](https://vercel.com/)
 
-### Prerequisites
+## Como rodar localmente
 
-- Node.js (v18 or higher recommended)
-- A Supabase account and project
+Pré-requisitos: Node.js 22 ou mais novo e um projeto no Supabase.
 
-### Installation
+```bash
+git clone https://github.com/GabrielMattioli/FinanceTrackerWeb.git
+cd FinanceTrackerWeb
+npm install
+```
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/your-username/FinanceTrackerWeb.git
-   cd FinanceTrackerWeb
-   ```
+Crie um arquivo `.env.local` na raiz com as credenciais do projeto (Supabase → Project Settings → API):
 
-2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
+```env
+VITE_SUPABASE_URL=https://<seu-projeto>.supabase.co
+VITE_SUPABASE_ANON_KEY=<sua-anon-key>
+```
 
-3. **Set up Supabase:**
-   - Execute the SQL from `supabase_schema.sql` in your Supabase project's SQL Editor to create the necessary tables and Row Level Security (RLS) policies.
-   - Go to your Supabase Project Settings > API to find your URL and Anon Key.
+```bash
+npm run dev      # http://localhost:5173
+```
 
-4. **Environment Variables:**
-   Create a `.env` file in the root of the project and add your Supabase credentials:
-   ```env
-   VITE_SUPABASE_URL=your-supabase-url
-   VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
-   ```
+## Banco de dados
 
-5. **Run the development server:**
-   ```bash
-   npm run dev
-   ```
+- `supabase_schema.sql` — schema de referência para criar um projeto novo do zero (tabelas, índices e políticas de RLS).
+- `supabase/migrations/` — alterações aplicadas a um banco existente, em ordem cronológica.
+- `src/types/supabase.ts` — tipos gerados a partir do banco de produção; gere de novo em vez de editar à mão.
 
-6. Open your browser and navigate to `http://localhost:5173`.
+Todas as tabelas usam Row Level Security: cada usuário só acessa os próprios dados. As funções do banco usam `auth.uid()` e não aceitam o ID do usuário como parâmetro.
 
-## 🗄️ Database Schema
+## Scripts
 
-The database uses the following main tables:
-- `categories`: Stores user-defined transaction categories.
-- `category_rules`: Stores keywords for auto-categorization of transactions.
-- `transactions`: Stores income and expense records.
-- `settings`: Stores user preferences (like base currency).
+| Comando | O que faz |
+| --- | --- |
+| `npm run dev` | Servidor de desenvolvimento |
+| `npm run build` | Checagem de tipos + build de produção |
+| `npm run lint` | ESLint |
+| `npm test` | Testes (Vitest) |
+| `npm run preview` | Serve o build localmente |
 
-*Note: All tables are protected by Row Level Security (RLS).*
-
-## 📄 License
-
-This project is open source and available under the [MIT License](LICENSE).
+O CI (`.github/workflows/ci.yml`) roda lint, testes e build em cada push e pull request para `main`.
