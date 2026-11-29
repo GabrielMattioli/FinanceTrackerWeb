@@ -142,18 +142,6 @@ export const bulkCategorize = async (transactionIds: string[], categoryId: strin
   return result;
 };
 
-export const applyCategoryRuleToUncategorized = async (keyword: string, categoryId: string) => {
-  const safeKeyword = escapeLikePattern(keyword.trim());
-  const { data, error } = await supabase
-    .from('transactions')
-    .update({ category_id: categoryId })
-    .is('category_id', null)
-    .ilike('description', `%${safeKeyword}%`)
-    .select();
-  const result = checkError(error, data);
-  return result;
-};
-
 export const bulkDelete = async (transactionIds: string[]): Promise<void> => {
   const { error } = await supabase.from('transactions').delete().in('id', transactionIds);
   if (error) throw error;

@@ -12,12 +12,8 @@ import { Pagination } from '../components/transactions/Pagination';
 import { BulkActionBar } from '../components/transactions/BulkActionBar';
 import { CategorySelect } from '../components/transactions/CategorySelect';
 import { DeleteAction, IconAction, IgnoreToggleAction } from '../components/transactions/RowActions';
-import { useCategories, useCreateCategoryRule } from '../hooks/queries/useCategoryQueries';
-import {
-  useApplyCategoryRule,
-  useBulkCategorize,
-  usePendingTransactions,
-} from '../hooks/queries/useTransactionQueries';
+import { useCategories, useSaveCategoryRule } from '../hooks/queries/useCategoryQueries';
+import { useBulkCategorize, usePendingTransactions } from '../hooks/queries/useTransactionQueries';
 import type { Transaction } from '../types/domain';
 
 const PAGE_SIZE = 50;
@@ -45,8 +41,7 @@ export default function PendingPage() {
   const { data: pendingPage, isPending: loading, isError } = usePendingTransactions(queryParams);
   const { data: categories = [] } = useCategories();
   const bulkCategorizeMutation = useBulkCategorize();
-  const createRuleMutation = useCreateCategoryRule();
-  const applyRuleMutation = useApplyCategoryRule();
+  const saveRuleMutation = useSaveCategoryRule();
 
   useEffect(() => {
     if (isError) toast.error('Erro ao carregar transações pendentes.');
@@ -61,7 +56,7 @@ export default function PendingPage() {
   const actions = useTransactionActions({ onDeleted: clearSelection });
 
   const busy = bulkCategorizeMutation.isPending || actions.isDeleting;
-  const savingRule = createRuleMutation.isPending || applyRuleMutation.isPending;
+  const savingRule = saveRuleMutation.isPending;
 
   const changePage = (next: number) => {
     setPage(next);
@@ -92,11 +87,11 @@ export default function PendingPage() {
     const keyword = ruleKeyword.trim();
     if (!keyword || !ruleCategoryId) return;
     try {
-      await createRuleMutation.mutateAsync({ keyword, categoryId: ruleCategoryId });
-      const applied = await applyRuleMutation.mutateAsync({ keyword, categoryId: ruleCategoryId });
-      const count = applied?.length ?? 0;
+      const { appliedCount } = await saveRuleMutation.mutateAsync({ keyword, categoryId: ruleCategoryId });
       toast.success(
-        count > 0 ? `Regra criada e aplicada em ${count} transações pendentes!` : 'Regra criada com sucesso!'
+        appliedCount > 0
+          ? `Regra salva e aplicada em ${appliedCount} transações pendentes!`
+          : 'Regra salva com sucesso!'
       );
       setRuleModalTx(null);
     } catch (err: unknown) {

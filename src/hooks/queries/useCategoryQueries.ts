@@ -2,13 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   bulkDeleteCategories,
   createCategory,
-  createCategoryRule,
   deleteCategory,
   deleteCategoryRule,
   getCategories,
   getCategoryRules,
+  saveCategoryRule,
   updateCategory,
-  updateCategoryRule,
 } from '../../api/categories';
 import { queryKeys } from '../../lib/queryKeys';
 import type { CategoryInput, CategoryRuleInput } from '../../types/domain';
@@ -75,20 +74,16 @@ export function useCategoryRules() {
   });
 }
 
-export function useCreateCategoryRule() {
+/** Creates or updates a rule and applies it to pending transactions (one DB transaction). */
+export function useSaveCategoryRule() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (dto: CategoryRuleInput) => createCategoryRule(dto),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.rules.all }),
-  });
-}
-
-export function useUpdateCategoryRule() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, dto }: { id: string; dto: CategoryRuleInput }) =>
-      updateCategoryRule(id, dto),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.rules.all }),
+    mutationFn: (dto: CategoryRuleInput & { id?: string }) => saveCategoryRule(dto),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.rules.all }),
+        invalidateTransactionRelatedQueries(qc),
+      ]),
   });
 }
 

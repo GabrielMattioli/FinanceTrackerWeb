@@ -1,6 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
-  applyCategoryRuleToUncategorized,
   bulkCategorize,
   bulkDelete,
   categorizeOne,
@@ -85,15 +84,6 @@ export function useToggleIgnoreTransaction() {
   return useMutation({
     mutationFn: ({ id, ignore }: { id: string; ignore: boolean }) =>
       toggleIgnoreInReports(id, ignore),
-    onSuccess: () => invalidateTransactionRelatedQueries(qc),
-  });
-}
-
-export function useApplyCategoryRule() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ keyword, categoryId }: { keyword: string; categoryId: string }) =>
-      applyCategoryRuleToUncategorized(keyword, categoryId),
     onSuccess: () => invalidateTransactionRelatedQueries(qc),
   });
 }

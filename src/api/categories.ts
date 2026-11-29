@@ -5,8 +5,6 @@ import type { Category, CategoryInput, CategoryRule, CategoryRuleInput } from '.
 
 type CategoryInsert = Database['public']['Tables']['categories']['Insert'];
 type CategoryUpdate = Database['public']['Tables']['categories']['Update'];
-type CategoryRuleInsert = Database['public']['Tables']['category_rules']['Insert'];
-type CategoryRuleUpdate = Database['public']['Tables']['category_rules']['Update'];
 
 export const getCategories = async (): Promise<Category[]> => {
   const { data, error } = await supabase.from('categories').select('*').order('name');
@@ -66,22 +64,33 @@ export const getCategoryRules = async (): Promise<CategoryRule[]> => {
   }));
 };
 
-export const createCategoryRule = async (dto: CategoryRuleInput) => {
-  const payload: CategoryRuleInsert = {
-    keyword: dto.keyword,
-    category_id: dto.categoryId,
-  };
-  const { data, error } = await supabase.from('category_rules').insert([payload]).select().single();
-  return checkError(error, data);
-};
+export interface SaveCategoryRuleResult {
+  ruleId: string;
+  /** Pending transactions that the rule categorized right away. */
+  appliedCount: number;
+}
 
-export const updateCategoryRule = async (id: string, dto: CategoryRuleInput) => {
-  const payload: CategoryRuleUpdate = {
-    keyword: dto.keyword,
-    category_id: dto.categoryId,
-  };
-  const { data, error } = await supabase.from('category_rules').update(payload).eq('id', id).select().single();
-  return checkError(error, data);
+/**
+ * Creates (or, with `id`, updates) a rule and applies it to pending transactions in a
+ * single database transaction. Creating a keyword that already exists updates that rule.
+ */
+export const saveCategoryRule = async (
+  dto: CategoryRuleInput & { id?: string }
+): Promise<SaveCategoryRuleResult> => {
+  const { data, error } = await supabase.rpc('save_category_rule', {
+    p_keyword: dto.keyword,
+    p_category_id: dto.categoryId,
+    p_rule_id: dto.id,
+  });
+
+  if (error) {
+    if (error.code === '23505') throw new Error('Já existe outra regra com essa palavra-chave.');
+    throw new Error(error.message);
+  }
+
+  const row = data?.[0];
+  if (!row) throw new Error('Não foi possível salvar a regra.');
+  return { ruleId: row.rule_id, appliedCount: row.applied_count };
 };
 
 export const deleteCategoryRule = async (id: string): Promise<void> => {

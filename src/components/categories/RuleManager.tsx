@@ -6,11 +6,9 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import {
   useCategories,
   useCategoryRules,
-  useCreateCategoryRule,
   useDeleteCategoryRule,
-  useUpdateCategoryRule,
+  useSaveCategoryRule,
 } from '../../hooks/queries/useCategoryQueries';
-import { useApplyCategoryRule } from '../../hooks/queries/useTransactionQueries';
 import type { CategoryRule, CategorySummary } from '../../types/domain';
 
 interface RuleGroup {
@@ -22,10 +20,8 @@ export default function RuleManager() {
   const { data: categories = [], isError: catsError } = useCategories();
   const { data: rules = [], isPending: loadingRules, isError: rulesError } = useCategoryRules();
 
-  const createRuleMutation = useCreateCategoryRule();
-  const updateRuleMutation = useUpdateCategoryRule();
+  const saveRuleMutation = useSaveCategoryRule();
   const deleteRuleMutation = useDeleteCategoryRule();
-  const applyRuleMutation = useApplyCategoryRule();
 
   const [keyword, setKeyword] = useState('');
   const [categoryId, setCategoryId] = useState('');
@@ -39,8 +35,7 @@ export default function RuleManager() {
     }
   }, [catsError, rulesError]);
 
-  const savingRule =
-    createRuleMutation.isPending || updateRuleMutation.isPending || applyRuleMutation.isPending;
+  const savingRule = saveRuleMutation.isPending;
 
   const handleCancelEditRule = () => {
     setEditingRuleId(null);
@@ -53,39 +48,17 @@ export default function RuleManager() {
     e.preventDefault();
     if (!keyword.trim() || !categoryId) return;
     try {
-      const trimmedKeyword = keyword.trim();
-      if (editingRuleId) {
-        await updateRuleMutation.mutateAsync({
-          id: editingRuleId,
-          dto: { keyword: trimmedKeyword, categoryId },
-        });
-        const updatedData = await applyRuleMutation.mutateAsync({
-          keyword: trimmedKeyword,
-          categoryId,
-        });
-        const updatedCount = updatedData ? updatedData.length : 0;
-        toast.success(
-          updatedCount > 0
-            ? `Regra atualizada! ${updatedCount} transações pendentes foram categorizadas.`
-            : 'Regra atualizada com sucesso!'
-        );
-      } else {
-        await createRuleMutation.mutateAsync({
-          keyword: trimmedKeyword,
-          categoryId,
-        });
-        const updatedData = await applyRuleMutation.mutateAsync({
-          keyword: trimmedKeyword,
-          categoryId,
-        });
-        const updatedCount = updatedData ? updatedData.length : 0;
-        toast.success(
-          updatedCount > 0
-            ? `Regra criada! ${updatedCount} transações pendentes foram categorizadas.`
-            : 'Regra criada com sucesso!'
-        );
-      }
-
+      const { appliedCount } = await saveRuleMutation.mutateAsync({
+        id: editingRuleId ?? undefined,
+        keyword: keyword.trim(),
+        categoryId,
+      });
+      const verb = editingRuleId ? 'atualizada' : 'salva';
+      toast.success(
+        appliedCount > 0
+          ? `Regra ${verb}! ${appliedCount} transações pendentes foram categorizadas.`
+          : `Regra ${verb} com sucesso!`
+      );
       handleCancelEditRule();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Erro ao salvar regra.';

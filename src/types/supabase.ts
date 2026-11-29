@@ -198,6 +198,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      save_category_rule: {
+        Args: { p_keyword: string; p_category_id: string; p_rule_id?: string }
+        Returns: { rule_id: string; applied_count: number }[]
+      }
       get_my_monthly_summary: {
         Args: { p_year: number; p_categorized_only?: boolean }
         Returns: {
