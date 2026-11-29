@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeDashboardMetrics,
-  computeYearlySummary,
+  toYearlySummary,
   type DashboardTransactionInput,
-  type YearlyTransactionInput,
+  type MonthlySummaryRow,
 } from '../dashboardCalculator';
 
 const makeTx = (overrides: Partial<DashboardTransactionInput>): DashboardTransactionInput => ({
@@ -243,17 +243,14 @@ describe('computeDashboardMetrics', () => {
   });
 });
 
-describe('computeYearlySummary', () => {
-  it('aggregates 12 months accurately, excluding ignored transactions and separating savings', () => {
-    const txs: YearlyTransactionInput[] = [
-      { date: '2026-01-05', amount: 3000, ignore_in_reports: false, categories: { is_savings: false, is_main_income: true } },
-      { date: '2026-01-10', amount: -1000.1, ignore_in_reports: false, categories: { is_savings: false, is_main_income: false } },
-      { date: '2026-01-12', amount: -0.2, ignore_in_reports: false, categories: { is_savings: false, is_main_income: false } },
-      { date: '2026-01-15', amount: -500, ignore_in_reports: false, categories: { is_savings: true, is_main_income: false } },
-      { date: '2026-02-01', amount: -999, ignore_in_reports: true, categories: { is_savings: false, is_main_income: false } },
+describe('toYearlySummary', () => {
+  it('normalizes RPC rows, fills missing months and accepts numeric strings', () => {
+    const rows: MonthlySummaryRow[] = [
+      { month: 1, total_income: 3000, total_expense: '1000.3', net_balance: 1499.7, has_data: true },
+      { month: 2, total_income: 0, total_expense: 0, net_balance: 0, has_data: false },
     ];
 
-    const months = computeYearlySummary(txs, 2026, new Date('2026-05-15T12:00:00Z'));
+    const months = toYearlySummary(rows, 2026, new Date('2026-05-15T12:00:00Z'));
     expect(months).toHaveLength(12);
     expect(months[0]).toEqual({
       month: 1,
@@ -263,7 +260,13 @@ describe('computeYearlySummary', () => {
       hasData: true,
     });
     expect(months[1].hasData).toBe(false);
-    // Current month (May = index 4) always marked hasData
+    expect(months[11]).toEqual({ month: 12, totalIncome: 0, totalExpense: 0, netBalance: 0, hasData: false });
+    // Current month (May = index 4) is always selectable
     expect(months[4].hasData).toBe(true);
+  });
+
+  it('does not force the current month for other years', () => {
+    const months = toYearlySummary([], 2025, new Date('2026-05-15T12:00:00Z'));
+    expect(months.every((m) => !m.hasData)).toBe(true);
   });
 });

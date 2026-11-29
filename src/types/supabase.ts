@@ -198,6 +198,16 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      get_my_monthly_summary: {
+        Args: { p_year: number; p_categorized_only?: boolean }
+        Returns: {
+          month: number
+          total_income: number
+          total_expense: number
+          net_balance: number
+          has_data: boolean
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

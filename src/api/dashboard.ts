@@ -3,9 +3,8 @@ import { supabase } from '../supabaseClient';
 import { fetchAllPages, getAuthenticatedUser } from './common';
 import {
   computeDashboardMetrics,
-  computeYearlySummary,
+  toYearlySummary,
   type DashboardTransactionInput,
-  type YearlyTransactionInput,
 } from '../services/dashboardCalculator';
 import { isSameMonth, monthRange, previousMonth, toMonthKey } from '../utils/date';
 import type { DashboardData } from '../types/dashboard';
@@ -74,28 +73,18 @@ export const getDashboardSummary = async (year: number, month: number): Promise<
   });
 };
 
+/** 12 monthly totals aggregated in Postgres (one small request instead of every transaction). */
 export const getYearlySummary = async (
   year: number,
   categorizedOnly: boolean = false
 ): Promise<{ months: YearlyMonthSummary[] }> => {
-  const transactions = await fetchAllPages<YearlyTransactionInput>((from, to) => {
-    let query = supabase
-      .from('transactions')
-      .select('date, amount, ignore_in_reports, categories(is_savings, is_main_income)')
-      .gte('date', `${year}-01-01`)
-      .lte('date', `${year}-12-31`)
-      .order('date', { ascending: true })
-      .order('id', { ascending: true })
-      .range(from, to);
-
-    if (categorizedOnly) {
-      query = query.not('category_id', 'is', null);
-    }
-
-    return query as unknown as PageResult<YearlyTransactionInput>;
+  const { data, error } = await supabase.rpc('get_my_monthly_summary', {
+    p_year: year,
+    p_categorized_only: categorizedOnly,
   });
+  if (error) throw error;
 
-  return { months: computeYearlySummary(transactions, year) };
+  return { months: toYearlySummary(data ?? [], year) };
 };
 
 export const toggleCategoryPaidState = async (

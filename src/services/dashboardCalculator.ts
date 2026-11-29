@@ -1,6 +1,6 @@
 import type { DashboardData, FixedExpense } from '../types/dashboard';
 import type { TransactionRow, YearlyMonthSummary } from '../types/domain';
-import { fromCents, toCents } from '../utils/money';
+import { fromCents, roundCurrency, toCents } from '../utils/money';
 
 export interface DashboardCategoryJoin {
   id: string;
@@ -39,14 +39,13 @@ export interface ComputeDashboardParams {
   comparisonCutoffDay?: number | null;
 }
 
-export interface YearlyTransactionInput {
-  date: string;
-  amount: number;
-  ignore_in_reports: boolean | null;
-  categories: {
-    is_savings: boolean | null;
-    is_main_income: boolean | null;
-  } | null;
+/** One row returned by the get_my_monthly_summary RPC (aggregated in Postgres). */
+export interface MonthlySummaryRow {
+  month: number;
+  total_income: number | string | null;
+  total_expense: number | string | null;
+  net_balance: number | string | null;
+  has_data: boolean | null;
 }
 
 export function computeDashboardMetrics(params: ComputeDashboardParams): DashboardData {
@@ -307,60 +306,29 @@ export function computeDashboardMetrics(params: ComputeDashboardParams): Dashboa
   };
 }
 
-export function computeYearlySummary(
-  transactions: readonly YearlyTransactionInput[],
+/**
+ * Normalizes the 12 rows from get_my_monthly_summary into YearlyMonthSummary[].
+ * Missing months are filled with zeros, and the current real month is always
+ * marked as having data so it stays selectable in the month bar.
+ */
+export function toYearlySummary(
+  rows: readonly MonthlySummaryRow[],
   year: number,
   now: Date = new Date()
 ): YearlyMonthSummary[] {
-  const months = Array.from({ length: 12 }, (_, i) => ({
-    month: i + 1,
-    incomeCents: 0,
-    expenseCents: 0,
-    netCents: 0,
-    hasData: false,
-  }));
-
-  for (const tx of transactions) {
-    if (tx.ignore_in_reports) continue;
-
-    const monthIndex = parseInt(tx.date.split('-')[1], 10) - 1;
-    if (monthIndex < 0 || monthIndex > 11) continue;
-
-    const amountCents = toCents(Number(tx.amount));
-    const bucket = months[monthIndex];
-    bucket.hasData = true;
-
-    const isSavings = Boolean(tx.categories?.is_savings);
-    const isMainIncome = Boolean(tx.categories?.is_main_income);
-
-    if (amountCents >= 0) {
-      if (!isSavings) {
-        if (!tx.categories || isMainIncome) {
-          bucket.incomeCents += amountCents;
-        } else {
-          bucket.expenseCents -= amountCents;
-        }
-      }
-      bucket.netCents += amountCents;
-    } else {
-      if (!isSavings) {
-        bucket.expenseCents += Math.abs(amountCents);
-      }
-      bucket.netCents += amountCents;
-    }
-  }
-
+  const byMonth = new Map(rows.map((row) => [Number(row.month), row]));
+  const isCurrentYear = now.getFullYear() === year;
   const currentMonth = now.getMonth() + 1;
-  const currentYear = now.getFullYear();
-  if (year === currentYear) {
-    months[currentMonth - 1].hasData = true;
-  }
 
-  return months.map((m) => ({
-    month: m.month,
-    totalIncome: fromCents(m.incomeCents),
-    totalExpense: fromCents(m.expenseCents),
-    netBalance: fromCents(m.netCents),
-    hasData: m.hasData,
-  }));
+  return Array.from({ length: 12 }, (_, i) => {
+    const month = i + 1;
+    const row = byMonth.get(month);
+    return {
+      month,
+      totalIncome: roundCurrency(Number(row?.total_income ?? 0)),
+      totalExpense: roundCurrency(Number(row?.total_expense ?? 0)),
+      netBalance: roundCurrency(Number(row?.net_balance ?? 0)),
+      hasData: Boolean(row?.has_data) || (isCurrentYear && month === currentMonth),
+    };
+  });
 }
