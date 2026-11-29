@@ -87,7 +87,7 @@ export function TransactionTable({
   if (transactions.length === 0) {
     return (
       <div className="card" style={{ padding: 0 }}>
-        <div className="table-empty">{empty}</div>
+        {empty}
       </div>
     );
   }

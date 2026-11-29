@@ -1,8 +1,9 @@
 import { useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { RotateCcw, Search, Trash2 } from 'lucide-react';
+import { FolderSearch, RotateCcw, Search, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { MonthBar, YearSelector } from '../components/MonthYearSelector';
+import { EmptyState } from '../components/ui/EmptyState';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useTransactionActions } from '../hooks/useTransactionActions';
@@ -207,10 +208,7 @@ export default function HistoryPage() {
         selection={selection}
         sort={{ by: filters.sortBy, order: filters.sortOrder, onToggle: toggleSort }}
         empty={
-          <>
-            <div className="empty-icon">📂</div>
-            <p>Nenhuma transação encontrada para os filtros selecionados.</p>
-          </>
+          <EmptyState icon={FolderSearch} title="Nenhuma transação encontrada para os filtros selecionados." />
         }
         renderCategory={(tx) => (
           <CategorySelect

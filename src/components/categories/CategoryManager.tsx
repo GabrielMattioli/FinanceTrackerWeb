@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, type CSSProperties } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { Plus, Tags, Trash2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { CategoryModal } from './CategoryModal';
 import { CATEGORY_KIND_INFO, CATEGORY_KIND_ORDER } from './categoryKinds';
@@ -12,6 +12,7 @@ import {
   useUpdateCategory,
 } from '../../hooks/queries/useCategoryQueries';
 import type { Category, CategoryInput } from '../../types/domain';
+import { EmptyState } from '../ui/EmptyState';
 
 type ConfirmState =
   | { type: 'single'; id: string; name: string }
@@ -129,19 +130,13 @@ export default function CategoryManager() {
             <span className="spinner" />
           </div>
         ) : categories.length === 0 ? (
-          <div className="table-empty" style={{ padding: '40px 0' }}>
-            <div className="empty-icon">🏷️</div>
-            <p>Nenhuma categoria criada.</p>
-            <span>Clique em "Nova" para adicionar uma categoria.</span>
-          </div>
+          <EmptyState compact icon={Tags} title="Nenhuma categoria criada." hint='Clique em "Nova" para adicionar uma categoria.' />
         ) : (
           <div className="entity-group-grid">
             {groupedCategories.map((group) => (
               <div key={group.id} className="entity-group-card">
                 <h4 className="entity-group-title">
-                  <span style={{ fontSize: 16 }} aria-hidden="true">
-                    {group.icon}
-                  </span>
+                  <group.icon size={16} aria-hidden="true" />
                   {group.name}
                 </h4>
                 <div className="entity-chip-list">

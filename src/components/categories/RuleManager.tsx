@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo, type CSSProperties, type FormEvent } from 'react';
-import { Plus, Edit2, X } from 'lucide-react';
+import { Plus, Edit2, Wand2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Modal } from '../ui/Modal';
+import { EmptyState } from '../ui/EmptyState';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import {
   useCategories,
@@ -120,11 +121,12 @@ export default function RuleManager() {
             <span className="spinner" />
           </div>
         ) : rules.length === 0 ? (
-          <div className="table-empty" style={{ padding: '40px 0' }}>
-            <div className="empty-icon">🤖</div>
-            <p>Nenhuma regra configurada.</p>
-            <span>Crie regras para categorizar transações automaticamente.</span>
-          </div>
+          <EmptyState
+            compact
+            icon={Wand2}
+            title="Nenhuma regra configurada."
+            hint="Crie regras para categorizar transações automaticamente."
+          />
         ) : (
           <div className="entity-group-grid">
             {groupedRules.map((group) => {

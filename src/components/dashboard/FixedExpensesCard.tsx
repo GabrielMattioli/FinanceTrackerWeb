@@ -1,9 +1,34 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { ShieldCheck, AlertCircle, CheckCircle2, Circle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { formatMoney } from '../../utils/formatters';
 import { useToggleCategoryPaid } from '../../hooks/queries/useDashboardQueries';
 import type { DashboardData, FixedExpense } from '../../types/dashboard';
+
+function progressPct(expense: FixedExpense): number {
+  if (expense.lastMonthAmount > 0) return Math.min(100, (expense.currentSpent / expense.lastMonthAmount) * 100);
+  return expense.currentSpent > 0 ? 100 : 0;
+}
+
+function ExpenseStatus({ expense, money }: { expense: FixedExpense; money: (value: number) => string }) {
+  if (expense.isPaid) {
+    const overspent = expense.lastMonthAmount > 0 && expense.currentSpent > expense.lastMonthAmount;
+    return (
+      <span className="fixed-status fixed-status-paid">
+        <ShieldCheck size={16} aria-hidden="true" /> Pago
+        {overspent && ` (+${money(expense.currentSpent - expense.lastMonthAmount)})`}
+      </span>
+    );
+  }
+  if (expense.lastMonthAmount === 0) {
+    return <span className="fixed-status">Sem histórico</span>;
+  }
+  return (
+    <span className="fixed-status fixed-status-pending">
+      <AlertCircle size={16} aria-hidden="true" /> Pendente: {money(expense.pending)}
+    </span>
+  );
+}
 
 export default function FixedExpensesCard({
   data,
@@ -18,6 +43,7 @@ export default function FixedExpensesCard({
 }) {
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const togglePaidMutation = useToggleCategoryPaid();
+  const money = (value: number) => formatMoney(value, baseCurrency);
 
   const handleToggle = async (expense: FixedExpense) => {
     try {
@@ -40,111 +66,33 @@ export default function FixedExpensesCard({
   if (fixedExpenses.length === 0) return null;
 
   return (
-    <div className="card" style={{ marginBottom: 24 }}>
-      <div className="card-header" style={{ marginBottom: 20 }}>
+    <div className="card fixed-expenses-card">
+      <div className="card-header">
         <h3 className="card-title">Contas Fixas — Acompanhamento</h3>
-        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-          Referência: gasto do mês anterior
-        </span>
+        <span className="card-subtitle">Referência: gasto do mês anterior</span>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <ul className="fixed-list">
         {fixedExpenses.map((expense) => {
-          const pct =
-            expense.lastMonthAmount > 0
-              ? Math.min(100, (expense.currentSpent / expense.lastMonthAmount) * 100)
-              : expense.currentSpent > 0
-                ? 100
-                : 0;
-          const isOverspent =
-            expense.currentSpent > expense.lastMonthAmount && expense.lastMonthAmount > 0;
-
+          const pct = progressPct(expense);
           return (
-            <div key={expense.id} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div
-                    style={{
-                      width: 14,
-                      height: 14,
-                      borderRadius: '50%',
-                      background: expense.color,
-                    }}
-                  />
-                  <span style={{ fontWeight: 600, fontSize: 15 }}>{expense.name}</span>
-                </div>
+            <li key={expense.id} className="fixed-item" style={{ '--item-color': expense.color } as CSSProperties}>
+              <div className="fixed-item-name">
+                <span className="category-dot" aria-hidden="true" />
+                <span>{expense.name}</span>
               </div>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  fontSize: 13,
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                <span>Gasto: {formatMoney(expense.currentSpent, baseCurrency)}</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600 }}>
-                    {expense.isPaid ? (
-                      <span
-                        style={{
-                          color: '#10b981',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 4,
-                        }}
-                      >
-                        <ShieldCheck size={16} /> Pago{' '}
-                        {isOverspent
-                          ? `(+${formatMoney(expense.currentSpent - expense.lastMonthAmount, baseCurrency)})`
-                          : ''}
-                      </span>
-                    ) : expense.lastMonthAmount === 0 ? (
-                      <span
-                        style={{
-                          color: 'var(--text-secondary)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 4,
-                        }}
-                      >
-                        Sem histórico
-                      </span>
-                    ) : (
-                      <span
-                        style={{
-                          color: '#f59e0b',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 4,
-                        }}
-                      >
-                        <AlertCircle size={16} /> Pendente:{' '}
-                        {formatMoney(expense.pending, baseCurrency)}
-                      </span>
-                    )}
-                  </div>
+              <div className="fixed-item-row">
+                <span>Gasto: {money(expense.currentSpent)}</span>
+                <div className="fixed-item-actions">
+                  <ExpenseStatus expense={expense} money={money} />
                   <button
                     type="button"
+                    className={`fixed-toggle ${expense.isManuallyPaid ? 'is-paid' : ''}`}
                     onClick={() => void handleToggle(expense)}
                     disabled={loadingId === expense.id}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      padding: 0,
-                      color: expense.isManuallyPaid ? '#10b981' : 'var(--text-muted)',
-                      opacity: loadingId === expense.id ? 0.5 : 1,
-                    }}
-                    title={
-                      expense.isManuallyPaid ? 'Desmarcar pagamento manual' : 'Marcar como pago'
-                    }
+                    aria-pressed={expense.isManuallyPaid}
+                    title={expense.isManuallyPaid ? 'Desmarcar pagamento manual' : 'Marcar como pago'}
                     aria-label={
-                      expense.isManuallyPaid
-                        ? `Desmarcar ${expense.name} como paga`
-                        : `Marcar ${expense.name} como paga`
+                      expense.isManuallyPaid ? `Desmarcar ${expense.name} como paga` : `Marcar ${expense.name} como paga`
                     }
                   >
                     {expense.isManuallyPaid ? <CheckCircle2 size={18} /> : <Circle size={18} />}
@@ -152,27 +100,19 @@ export default function FixedExpensesCard({
                 </div>
               </div>
               <div
-                style={{
-                  height: 8,
-                  background: 'var(--border-color)',
-                  borderRadius: 4,
-                  overflow: 'hidden',
-                }}
+                className="fixed-progress"
+                role="progressbar"
+                aria-label={`${expense.name}: ${pct.toFixed(0)}% do mês anterior`}
+                aria-valuenow={Math.round(pct)}
+                aria-valuemin={0}
+                aria-valuemax={100}
               >
-                <div
-                  style={{
-                    height: '100%',
-                    background: expense.isPaid ? '#10b981' : expense.color,
-                    width: `${pct}%`,
-                    transition: 'width 0.5s ease-out',
-                    borderRadius: 4,
-                  }}
-                />
+                <div className={`fixed-progress-fill ${expense.isPaid ? 'is-paid' : ''}`} style={{ width: `${pct}%` }} />
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </div>
   );
 }

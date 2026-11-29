@@ -3,6 +3,8 @@ import { AlertTriangle, RotateCw } from 'lucide-react';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
+  /** 'app' fills the screen (top level); 'page' fits inside the layout. */
+  variant?: 'app' | 'page';
 }
 
 interface ErrorBoundaryState {
@@ -11,10 +13,7 @@ interface ErrorBoundaryState {
 }
 
 export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  constructor(props: ErrorBoundaryProps) {
-    super(props);
-    this.state = { hasError: false, errorMessage: '' };
-  }
+  state: ErrorBoundaryState = { hasError: false, errorMessage: '' };
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return {
@@ -32,48 +31,23 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   };
 
   render(): React.ReactNode {
-    if (this.state.hasError) {
-      return (
-        <div
-          style={{
-            minHeight: '100dvh',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 24,
-            background: 'var(--bg-primary)',
-            color: 'var(--text-primary)',
-          }}
-        >
-          <div className="card" style={{ maxWidth: 440, width: '100%', textAlign: 'center', padding: 32 }}>
-            <div
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: '50%',
-                background: 'var(--expense-light)',
-                color: 'var(--expense)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: 16,
-              }}
-            >
-              <AlertTriangle size={24} />
-            </div>
-            <h2 style={{ fontSize: 20, marginBottom: 8 }}>Algo deu errado</h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginBottom: 20 }}>
-              {this.state.errorMessage}
-            </p>
-            <button type="button" className="btn btn-primary" onClick={this.handleReload}>
-              <RotateCw size={15} />
-              Recarregar página
-            </button>
-          </div>
-        </div>
-      );
-    }
+    if (!this.state.hasError) return this.props.children;
 
-    return this.props.children;
+    const { variant = 'app' } = this.props;
+    return (
+      <div className={`error-boundary error-boundary-${variant}`} role="alert">
+        <div className="card error-boundary-card">
+          <div className="error-boundary-icon" aria-hidden="true">
+            <AlertTriangle size={24} />
+          </div>
+          <h2>Algo deu errado</h2>
+          <p>{this.state.errorMessage}</p>
+          <button type="button" className="btn btn-primary" onClick={this.handleReload}>
+            <RotateCw size={15} aria-hidden="true" />
+            Recarregar página
+          </button>
+        </div>
+      </div>
+    );
   }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Search, Tag, Trash2, Wand2 } from 'lucide-react';
+import { PartyPopper, Search, SearchX, Tag, Trash2, Wand2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
@@ -7,6 +7,7 @@ import { useTransactionActions } from '../hooks/useTransactionActions';
 import { useSettings } from '../hooks/useSettings';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Modal } from '../components/ui/Modal';
+import { EmptyState } from '../components/ui/EmptyState';
 import { TransactionTable } from '../components/transactions/TransactionTable';
 import { Pagination } from '../components/transactions/Pagination';
 import { BulkActionBar } from '../components/transactions/BulkActionBar';
@@ -156,16 +157,13 @@ export default function PendingPage() {
         actionsWidth={270}
         empty={
           isSearching ? (
-            <>
-              <div className="empty-icon">🔍</div>
-              <p>Nenhuma pendente encontrada para “{debouncedSearch.trim()}”.</p>
-            </>
+            <EmptyState icon={SearchX} title={`Nenhuma pendente encontrada para “${debouncedSearch.trim()}”.`} />
           ) : (
-            <>
-              <div className="empty-icon">🎉</div>
-              <p>Nenhuma transação pendente!</p>
-              <span>Importe um extrato CSV para trazer novas transações.</span>
-            </>
+            <EmptyState
+              icon={PartyPopper}
+              title="Nenhuma transação pendente!"
+              hint="Importe um extrato CSV para trazer novas transações."
+            />
           )
         }
         renderActions={(tx) => (

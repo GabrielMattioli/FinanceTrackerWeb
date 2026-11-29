@@ -76,7 +76,7 @@ export default function ImportModal({ onClose, onSuccess }: ImportModalProps) {
 
       if (res.kind === 'needs-mapping') {
         setMappingRequest(res);
-        toast('Selecione as colunas manualmente abaixo.', { icon: '🔍' });
+        toast('Selecione as colunas manualmente abaixo.');
         return;
       }
 

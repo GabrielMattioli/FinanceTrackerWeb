@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../context/ThemeContext';
@@ -11,6 +11,8 @@ import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import ImportModal from './ImportModal';
 import InitialBalanceModal from './InitialBalanceModal';
+import { ErrorBoundary } from './ErrorBoundary';
+import { pageTitle } from '../navigation';
 
 const DashboardPage = lazy(() => import('../pages/DashboardPage'));
 const PendingPage = lazy(() => import('../pages/PendingPage'));
@@ -18,15 +20,6 @@ const HistoryPage = lazy(() => import('../pages/HistoryPage'));
 const CategoriesPage = lazy(() => import('../pages/CategoriesPage'));
 const SettingsPage = lazy(() => import('../pages/SettingsPage'));
 const HelpPage = lazy(() => import('../pages/HelpPage'));
-
-const PAGE_TITLES: Record<string, string> = {
-  '/dashboard': 'Dashboard',
-  '/pending': 'Transações Pendentes',
-  '/history': 'Histórico',
-  '/categories': 'Categorias',
-  '/settings': 'Configurações',
-  '/help': 'Ajuda',
-};
 
 function PageFallback() {
   return (
@@ -44,7 +37,12 @@ export default function AppContent() {
   const { theme, toggleTheme } = useTheme();
   const { data: pendingCount = 0 } = usePendingCount();
 
-  const title = PAGE_TITLES[location.pathname] || 'FinanceTracker';
+  const title = pageTitle(location.pathname);
+  const closeSidebar = useCallback(() => setIsSidebarOpen(false), []);
+
+  useEffect(() => {
+    document.title = title === 'FinanceTracker' ? title : `${title} · FinanceTracker`;
+  }, [title]);
 
   const handleImportSuccess = () => {
     void invalidateTransactionRelatedQueries(qc);
@@ -55,7 +53,7 @@ export default function AppContent() {
       <Sidebar
         pendingCount={pendingCount}
         isOpen={isSidebarOpen}
-        onClose={() => setIsSidebarOpen(false)}
+        onClose={closeSidebar}
       />
 
       <div className="main-content">
@@ -68,6 +66,9 @@ export default function AppContent() {
         />
 
         <main className="page-content">
+          {/* Per-page boundary: a crash on one page doesn't take down the layout,
+              and navigating elsewhere (new key) recovers from it. */}
+          <ErrorBoundary key={location.pathname} variant="page">
           <Suspense fallback={<PageFallback />}>
             <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -79,6 +80,7 @@ export default function AppContent() {
               <Route path="/help" element={<HelpPage />} />
             </Routes>
           </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
 

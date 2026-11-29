@@ -42,8 +42,8 @@ export default function App() {
                     borderRadius: 10,
                     fontSize: 13.5,
                   },
-                  success: { iconTheme: { primary: '#10b981', secondary: 'white' } },
-                  error: { iconTheme: { primary: '#f43f5e', secondary: 'white' } },
+                  success: { iconTheme: { primary: 'var(--income)', secondary: 'var(--bg-card)' } },
+                  error: { iconTheme: { primary: 'var(--expense)', secondary: 'var(--bg-card)' } },
                 }}
               />
               <Suspense fallback={<RouteLoader />}>

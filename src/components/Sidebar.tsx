@@ -1,78 +1,88 @@
+import { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Clock, History, Tag, Settings, LogOut, HelpCircle } from 'lucide-react';
+import { LogOut, Wallet } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import { NAV_SECTIONS } from '../navigation';
 
 interface SidebarProps {
-    pendingCount?: number;
-    isOpen?: boolean;
-    onClose?: () => void;
+  pendingCount?: number;
+  /** Mobile drawer state (the sidebar is always visible on desktop). */
+  isOpen?: boolean;
+  onClose?: () => void;
 }
 
 export default function Sidebar({ pendingCount = 0, isOpen = false, onClose }: SidebarProps) {
-    const { signOut } = useAuth();
+  const { signOut } = useAuth();
+  const asideRef = useRef<HTMLElement>(null);
 
-    return (
-        <>
-            {isOpen && <div className="sidebar-overlay" onClick={onClose} />}
-            <aside className={`sidebar ${isOpen ? 'mobile-open' : ''}`} style={{ display: 'flex', flexDirection: 'column', height: '100dvh' }}>
-                <div className="sidebar-logo">
-                <div className="logo-icon">💰</div>
-                <h1>FinanceTracker</h1>
-                <p>Controle Financeiro Pessoal</p>
-            </div>
+  // Mobile drawer: Esc closes it, focus moves in on open and back on close.
+  useEffect(() => {
+    if (!isOpen) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    asideRef.current?.querySelector<HTMLElement>('a, button')?.focus();
 
-            <nav className="sidebar-nav" style={{ flex: 1, overflowY: 'auto' }} onClick={onClose}>
-                <span className="sidebar-section-label">Visão Geral</span>
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose?.();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [isOpen, onClose]);
 
-                <NavLink viewTransition to="/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-                    <LayoutDashboard size={16} />
-                    Dashboard
-                </NavLink>
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+    } catch {
+      toast.error('Não foi possível sair. Tente novamente.');
+    }
+  };
 
-                <span className="sidebar-section-label">Transações</span>
+  return (
+    <>
+      {isOpen && <div className="sidebar-overlay" onClick={onClose} aria-hidden="true" />}
+      <aside ref={asideRef} className={`sidebar ${isOpen ? 'mobile-open' : ''}`} aria-label="Navegação principal">
+        <div className="sidebar-logo">
+          <div className="logo-icon" aria-hidden="true">
+            <Wallet size={20} />
+          </div>
+          <h1>FinanceTracker</h1>
+          <p>Controle Financeiro Pessoal</p>
+        </div>
 
-                <NavLink viewTransition to="/pending" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-                    <Clock size={16} />
-                    Pendentes
-                    {pendingCount > 0 && <span className="nav-badge">{pendingCount > 99 ? '99+' : pendingCount}</span>}
-                </NavLink>
-
-                <NavLink viewTransition to="/history" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-                    <History size={16} />
-                    Histórico
-                </NavLink>
-
-                <span className="sidebar-section-label">Configurações</span>
-
-                <NavLink viewTransition to="/categories" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-                    <Tag size={16} />
-                    Categorias
-                </NavLink>
-
-                <NavLink viewTransition to="/settings" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-                    <Settings size={16} />
-                    Configurações
-                </NavLink>
-
-                <NavLink viewTransition to="/help" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-                    <HelpCircle size={16} />
-                    Ajuda
-                </NavLink>
-            </nav>
-
-            <div style={{ padding: '20px' }}>
-                <button
-                    onClick={signOut}
-                    className="nav-link"
-                    style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', color: '#ff4d4f' }}
+        <nav className="sidebar-nav" onClick={onClose}>
+          {NAV_SECTIONS.map((section) => (
+            <div key={section.label} className="sidebar-section">
+              <span className="sidebar-section-label">{section.label}</span>
+              {section.items.map(({ path, label, icon: Icon }) => (
+                <NavLink
+                  key={path}
+                  viewTransition
+                  to={path}
+                  className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
                 >
-                    <LogOut size={16} />
-                    Deslogar
-                </button>
+                  <Icon size={16} aria-hidden="true" />
+                  {label}
+                  {path === '/pending' && pendingCount > 0 && (
+                    <span className="nav-badge" aria-label={`${pendingCount} pendentes`}>
+                      {pendingCount > 99 ? '99+' : pendingCount}
+                    </span>
+                  )}
+                </NavLink>
+              ))}
             </div>
-        </aside>
-        </>
-    );
+          ))}
+        </nav>
+
+        <div className="sidebar-footer">
+          <button type="button" onClick={() => void handleSignOut()} className="nav-link nav-link-danger">
+            <LogOut size={16} aria-hidden="true" />
+            Sair
+          </button>
+        </div>
+      </aside>
+    </>
+  );
 }
-
-

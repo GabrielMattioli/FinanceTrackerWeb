@@ -16,6 +16,8 @@ import {
 } from 'recharts';
 import { formatMoney } from '../../utils/formatters';
 import type { DashboardData, CategoryBreakdownItem } from '../../types/dashboard';
+import { BarChart3, LineChart as LineChartIcon } from 'lucide-react';
+import { EmptyState } from '../ui/EmptyState';
 
 const SEM_CATEGORIA_COLOR = '#6b7280';
 const MONTHS = [
@@ -42,12 +44,6 @@ const BarTooltip = ({ active = false, payload, baseCurrency }: BarTooltipProps) 
     return (
       <div
         className="custom-tooltip"
-        style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border-color)',
-          borderRadius: 10,
-          padding: '10px 14px',
-        }}
       >
         <div className="ct-label">{first.name}</div>
         <div className="ct-value">{formatMoney(first.value ?? 0, baseCurrency)}</div>
@@ -101,24 +97,15 @@ function MultiSeriesTooltip({
     return (
       <div
         className="custom-tooltip"
-        style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border-color)',
-          borderRadius: 10,
-          padding: '10px 14px',
-        }}
       >
-        <div className="ct-label" style={{ marginBottom: 6 }}>
+        <div className="ct-label">
           {labelPrefix}
           {label}
         </div>
         {payload.map((entry) => (
-          <div
-            key={String(entry.dataKey)}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, marginBottom: 2 }}
-          >
-            <div style={{ width: 8, height: 8, borderRadius: '50%', background: entry.color }} />
-            <span style={{ color: 'var(--text-secondary)' }}>{entry.name}:</span>
+          <div key={String(entry.dataKey)} className="ct-series">
+            <span className="legend-dot" style={{ background: entry.color }} aria-hidden="true" />
+            <span className="ct-series-name">{entry.name}:</span>
             <strong>{formatMoney(entry.value ?? 0, baseCurrency)}</strong>
           </div>
         ))}
@@ -221,19 +208,15 @@ export default function DashboardCharts({
 
   return (
     <div className="charts-grid">
-      <div className="card" style={{ gridColumn: '1 / -1' }}>
-        <div className="card-header" style={{ marginBottom: 28 }}>
+      <div className="card chart-card">
+        <div className="card-header">
           <h3 className="card-title">Ritmo de Gastos</h3>
-          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+          <span className="card-subtitle">
             Acumulado diário vs mês passado — {MONTHS[month]} {year}
           </span>
         </div>
         {!hasBurnDownData ? (
-          <div className="table-empty" style={{ padding: '40px 0' }}>
-            <div className="empty-icon">📈</div>
-            <p>Sem dados de gastos diários</p>
-            <span>Importe transações para ver o ritmo</span>
-          </div>
+          <EmptyState compact icon={LineChartIcon} title="Sem dados de gastos diários" hint="Importe transações para ver o ritmo" />
         ) : (
           <ResponsiveContainer width="100%" height={280}>
             <LineChart data={burnDownData} margin={{ left: 10, right: 20, top: 10, bottom: 10 }}>
@@ -274,7 +257,7 @@ export default function DashboardCharts({
                 type="monotone"
                 dataKey="real"
                 name="Mês Atual"
-                stroke="#f43f5e"
+                stroke="var(--expense)"
                 strokeWidth={2.5}
                 dot={false}
                 connectNulls
@@ -284,20 +267,17 @@ export default function DashboardCharts({
         )}
       </div>
 
-      <div className="card" style={{ gridColumn: '1 / -1' }}>
-        <div className="card-header" style={{ marginBottom: 28 }}>
+      <div className="card chart-card">
+        <div className="card-header">
           <h3 className="card-title">Detalhamento por Categoria</h3>
           {hasBarData && (
-            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+            <span className="card-subtitle">
               Clique em uma barra para filtrar o Histórico
             </span>
           )}
         </div>
         {!hasBarData ? (
-          <div className="table-empty" style={{ padding: '40px 0' }}>
-            <div className="empty-icon">📊</div>
-            <p>Sem dados para este período</p>
-          </div>
+          <EmptyState compact icon={BarChart3} title="Sem dados para este período" />
         ) : (
           <ResponsiveContainer width="100%" height={barChartHeight}>
             <BarChart

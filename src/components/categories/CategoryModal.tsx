@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Plus, Edit2 } from 'lucide-react';
+import { Plus, Edit2, Palette } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { CATEGORY_KIND_INFO, CATEGORY_KIND_ORDER } from './categoryKinds';
 import type { Category, CategoryInput, CategoryKind } from '../../types/domain';
@@ -100,9 +100,7 @@ export function CategoryModal({ isOpen, category, saving, onSubmit, onClose }: C
               title="Cor personalizada"
               aria-label="Escolher cor personalizada"
             >
-              <span style={{ fontSize: 12, position: 'absolute', bottom: -2, right: -2 }} aria-hidden="true">
-                🎨
-              </span>
+              <Palette size={12} className="color-swatch-badge" aria-hidden="true" />
             </button>
             <input
               ref={colorRef}

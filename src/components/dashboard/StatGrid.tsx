@@ -1,4 +1,4 @@
-import { TrendingUp, TrendingDown } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, PiggyBank, Scale, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { formatMoney } from '../../utils/formatters';
 import type { DashboardData } from '../../types/dashboard';
 
@@ -22,19 +22,10 @@ function getTrend(current: number, previous: number, invertFavorable = false): T
 function TrendBadge({ trend, comparisonLabel }: { trend: TrendInfo | null; comparisonLabel: string }) {
     if (!trend || trend.direction === 'neutral') return null;
 
-    const color = trend.favorable ? 'var(--income)' : 'var(--expense)';
     const Icon = trend.direction === 'up' ? TrendingUp : TrendingDown;
 
     return (
-        <div title={comparisonLabel} style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 3,
-            fontSize: 11,
-            fontWeight: 600,
-            color,
-            marginTop: 4,
-        }}>
+        <div title={comparisonLabel} className={`trend-badge ${trend.favorable ? 'is-favorable' : 'is-unfavorable'}`}>
             <Icon size={12} aria-hidden="true" />
             {trend.pct.toFixed(1)}%
             <span className="sr-only"> {comparisonLabel}</span>
@@ -42,24 +33,35 @@ function TrendBadge({ trend, comparisonLabel }: { trend: TrendInfo | null; compa
     );
 }
 
+type StatType = 'income' | 'expense' | 'saved' | 'net';
+
+const STAT_ICONS: Record<StatType, LucideIcon> = {
+    income: ArrowUpRight,
+    expense: ArrowDownRight,
+    saved: PiggyBank,
+    net: Scale,
+};
+
 function StatCard({ label, value, type, baseCurrency, trend = null, comparisonLabel = '', note = null }: {
     label: string;
     value: number;
-    type: string;
+    type: StatType;
     baseCurrency: string;
     trend?: TrendInfo | null;
     comparisonLabel?: string;
     note?: string | null;
 }) {
-    const icon = type === 'income' ? '↑' : type === 'expense' ? '↓' : type === 'accumulated' ? '∑' : type === 'saved' ? '★' : '≈';
+    const Icon = STAT_ICONS[type];
     return (
         <div className={`stat-card ${type}`}>
-            <div className="stat-icon">{icon}</div>
+            <div className="stat-icon" aria-hidden="true">
+                <Icon size={20} />
+            </div>
             <div className="stat-info">
                 <div className="stat-label">{label}</div>
                 <div className="stat-value">{formatMoney(value, baseCurrency)}</div>
                 <TrendBadge trend={trend} comparisonLabel={comparisonLabel} />
-                {note && <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 4 }}>{note}</div>}
+                {note && <div className="stat-note">{note}</div>}
             </div>
         </div>
     );
