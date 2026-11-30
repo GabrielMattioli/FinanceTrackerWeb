@@ -133,7 +133,7 @@ export default function HistoryPage() {
         <YearSelector year={filters.year} onYearChange={(year) => updateFilters({ year })} />
       </div>
 
-      <div style={{ marginBottom: 24 }}>
+      <div className="month-bar-wrapper">
         <MonthBar
           year={filters.year}
           month={filters.month ?? ''}

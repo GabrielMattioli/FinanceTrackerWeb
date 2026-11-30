@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent } from 'react';
-import { Database, Info, Coins } from 'lucide-react';
+import { Coins } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useSettings } from '../hooks/useSettings';
 import { useTheme, type ThemePreference } from '../context/ThemeContext';
@@ -165,62 +165,8 @@ export default function SettingsPage() {
           </div>
           <p className="form-hint">
             Valor fixo usado para projetar a "Saúde Financeira". Deixe em branco para o app estimar
-            automaticamente com base no mês passado.
+            automaticamente pelo menor mês de entradas do seu histórico.
           </p>
-        </div>
-      </div>
-
-      <div className="settings-card card" style={{ marginTop: 16 }}>
-        <div className="card-header">
-          <Database size={20} />
-          <span>Armazenamento de Dados</span>
-        </div>
-
-        <p className="settings-desc">
-          O banco de dados é gerenciado na nuvem e salvo de forma segura.
-        </p>
-
-        <div className="form-group">
-          <label>Provedor de Banco de Dados</label>
-          <div
-            className="form-control"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              background: 'var(--bg-input, var(--bg-secondary))',
-              color: 'var(--text-secondary)',
-              cursor: 'default',
-              userSelect: 'text',
-              opacity: 0.85,
-            }}
-          >
-            <Database size={14} style={{ flexShrink: 0, opacity: 0.6 }} />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              Supabase (Nuvem)
-            </span>
-          </div>
-          <p className="form-hint">
-            Seus dados são sincronizados automaticamente e não correm risco de serem perdidos
-            localmente.
-          </p>
-        </div>
-      </div>
-
-      <div className="settings-card card" style={{ marginTop: 16 }}>
-        <div className="card-header">
-          <Info size={20} />
-          <span>Sobre</span>
-        </div>
-        <div className="settings-about">
-          <div className="about-row">
-            <span>Versão</span>
-            <span>1.0.0</span>
-          </div>
-          <div className="about-row">
-            <span>Banco de dados</span>
-            <span>Supabase (PostgreSQL)</span>
-          </div>
         </div>
       </div>
     </div>
