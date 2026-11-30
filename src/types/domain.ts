@@ -13,7 +13,7 @@ export interface CategorySummary {
 
 /**
  * What a category means for the dashboard. Exactly one per category:
- * - income: main income source (counts as "Entradas", drives the expected income)
+ * - income: "Receita" — money coming in (counts as "Entradas", drives the expected income)
  * - essential: fixed monthly bill (tracked in "Contas Fixas")
  * - savings: money set aside or invested (counts as "Poupado", not as spending)
  * - variable: every other expense

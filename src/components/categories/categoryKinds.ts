@@ -14,9 +14,9 @@ interface CategoryKindInfo {
 /** Display order: income first, catch-all last. */
 export const CATEGORY_KIND_INFO: Record<CategoryKind, CategoryKindInfo> = {
   income: {
-    label: 'Entrada Principal',
-    hint: 'Fonte principal de receita, como salário.',
-    groupTitle: 'Entradas Principais',
+    label: 'Receita',
+    hint: 'Dinheiro que entra: salário, freelas, vendas.',
+    groupTitle: 'Receitas',
     groupIcon: Wallet,
     activeClass: 'active-income',
   },

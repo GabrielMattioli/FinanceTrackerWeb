@@ -135,7 +135,7 @@ export default function SettingsPage() {
         </div>
 
         <div className="form-group" style={{ marginTop: 24 }}>
-          <label htmlFor="settings-expected-income">Receita Principal Esperada</label>
+          <label htmlFor="settings-expected-income">Receita Mensal Esperada</label>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <input
               id="settings-expected-income"

@@ -11,7 +11,7 @@ CREATE TABLE categories (
   id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
   name text NOT NULL,
   color text,
-  -- income = entrada principal, essential = conta fixa, savings = economia, variable = demais gastos
+  -- income = receita, essential = conta fixa, savings = economia, variable = demais gastos
   kind text NOT NULL DEFAULT 'variable' CHECK (kind IN ('income', 'essential', 'savings', 'variable')),
   user_id uuid REFERENCES auth.users(id) DEFAULT auth.uid() NOT NULL,
   created_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT NULL

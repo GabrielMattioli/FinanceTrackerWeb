@@ -9,7 +9,7 @@ Feito com React, TypeScript e Supabase. Interface em português.
 - **Importação de extratos CSV** — N26, Nubank e Sparkasse (Excel CSV-CAMT V2/V8) são reconhecidos automaticamente; outros formatos permitem escolher as colunas. Transações já importadas são ignoradas, então o mesmo extrato pode ser importado de novo sem duplicar.
 - **Pendentes** — o que ainda não tem categoria fica numa fila para categorizar uma a uma ou em lote.
 - **Regras automáticas** — palavras-chave que categorizam transações na importação e nas pendentes.
-- **Categorias com tipo** — Entrada principal, Despesa essencial (contas fixas), Economia/Investimento ou Despesa variável.
+- **Categorias com tipo** — Receita, Despesa essencial (contas fixas), Economia/Investimento ou Despesa variável.
 - **Dashboard** — entradas, saídas e valor poupado do mês com comparação ao mesmo período do mês anterior, margem de segurança ("livre para gastar"), acompanhamento das contas fixas, ritmo de gastos e gasto por categoria.
 - **Histórico** — filtros por mês, categoria, tipo e status, busca e ordenação; todos os filtros ficam na URL.
 - **Tema claro/escuro** e layout responsivo.

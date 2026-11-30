@@ -201,7 +201,7 @@ export default function HelpPage() {
                 <strong>
                   Criando e Editando <InlineIcon icon={PenTool} />:
                 </strong>{' '}
-                Crie categorias definindo um nome, uma cor e um único Tipo: Entrada Principal (salário), Despesa
+                Crie categorias definindo um nome, uma cor e um único Tipo: Receita (salário, freelas, vendas), Despesa
                 Essencial (contas fixas do mês), Economia ou Investimento (não conta como gasto) ou Despesa Variável
                 (todo o resto).
               </li>
@@ -233,7 +233,7 @@ export default function HelpPage() {
                 saldo acumulado bater com o do seu banco.
               </li>
               <li>
-                <strong>Receita Principal Esperada:</strong> Valor usado para projetar a Saúde Financeira. Em branco, o
+                <strong>Receita Mensal Esperada:</strong> Valor usado para projetar a Saúde Financeira. Em branco, o
                 app estima pelo histórico das suas entradas.
               </li>
             </ul>
