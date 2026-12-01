@@ -6,7 +6,9 @@ import { useToggleCategoryPaid } from '../../hooks/queries/useDashboardQueries';
 import type { DashboardData, FixedExpense } from '../../types/dashboard';
 
 function progressPct(expense: FixedExpense): number {
-  if (expense.lastMonthAmount > 0) return Math.min(100, (expense.currentSpent / expense.lastMonthAmount) * 100);
+  if (expense.lastMonthAmount > 0) {
+    return Math.min(100, Math.max(0, (expense.currentSpent / expense.lastMonthAmount) * 100));
+  }
   return expense.currentSpent > 0 ? 100 : 0;
 }
 
@@ -81,7 +83,10 @@ export default function FixedExpensesCard({
                 <span>{expense.name}</span>
               </div>
               <div className="fixed-item-row">
-                <span>Gasto: {money(expense.currentSpent)}</span>
+                <span>
+                  Gasto: {money(expense.currentSpent)}
+                  {expense.currentRefunded > 0 && <> · Recebido: {money(expense.currentRefunded)}</>}
+                </span>
                 <div className="fixed-item-actions">
                   <ExpenseStatus expense={expense} money={money} />
                   <button

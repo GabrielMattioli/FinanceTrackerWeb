@@ -17,8 +17,12 @@ export interface FixedExpense {
   id: string;
   name: string;
   color: string;
+  /** Gross charges in the previous month (money received back is not netted). */
   lastMonthAmount: number;
+  /** Gross charges this month. */
   currentSpent: number;
+  /** Money received back into the category this month (e.g. a shared plan split). */
+  currentRefunded: number;
   pending: number;
   isPaid: boolean;
   isManuallyPaid: boolean;

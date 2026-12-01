@@ -108,15 +108,19 @@ export function computeDashboardMetrics(params: ComputeDashboardParams): Dashboa
   const categoryMap = new Map<string, { id: string; name: string; color: string; totalCents: number }>();
   const dailyMap = new Map<number, { day: number; totalCents: number; transactions: TransactionRow[] }>();
   const prevMonthDailyMap = new Map<number, { day: number; totalCents: number }>();
+  // Fixed expenses compare gross charges only. Money coming back into an essential
+  // category (e.g. someone paying their share of a shared plan) is tracked apart, so
+  // it never makes "spent" negative or hides the charge that is still to come.
   const essentialCatHistory = new Map<
     string,
-    { lastMonthCents: number; currentSpentCents: number; name: string; color: string }
+    { lastMonthCents: number; currentSpentCents: number; currentRefundedCents: number; name: string; color: string }
   >();
 
   const essentialEntry = (cat: { id: string; name: string; color: string | null }) =>
     getOrCreate(essentialCatHistory, cat.id, () => ({
       lastMonthCents: 0,
       currentSpentCents: 0,
+      currentRefundedCents: 0,
       name: cat.name,
       color: cat.color || DEFAULT_CATEGORY_COLOR,
     }));
@@ -142,7 +146,7 @@ export function computeDashboardMetrics(params: ComputeDashboardParams): Dashboa
       if (flow === 'expense') {
         getOrCreate(prevMonthDailyMap, day, () => ({ day, totalCents: 0 })).totalCents -= amountCents;
       }
-      if (cat && kind === 'essential') {
+      if (cat && kind === 'essential' && amountCents < 0) {
         essentialEntry(cat).lastMonthCents -= amountCents;
       }
     } else if (tx.date >= startDate && tx.date <= endDate) {
@@ -163,7 +167,11 @@ export function computeDashboardMetrics(params: ComputeDashboardParams): Dashboa
           color: cat.color || DEFAULT_CATEGORY_COLOR,
           totalCents: 0,
         })).totalCents -= amountCents;
-        if (kind === 'essential') essentialEntry(cat).currentSpentCents -= amountCents;
+        if (kind === 'essential') {
+          const entry = essentialEntry(cat);
+          if (amountCents < 0) entry.currentSpentCents -= amountCents;
+          else entry.currentRefundedCents += amountCents;
+        }
       }
     }
   }
@@ -223,6 +231,7 @@ export function computeDashboardMetrics(params: ComputeDashboardParams): Dashboa
       color: data.color,
       lastMonthAmount: fromCents(data.lastMonthCents),
       currentSpent: fromCents(data.currentSpentCents),
+      currentRefunded: fromCents(data.currentRefundedCents),
       pending: fromCents(pendingCents),
       isPaid,
       isManuallyPaid,

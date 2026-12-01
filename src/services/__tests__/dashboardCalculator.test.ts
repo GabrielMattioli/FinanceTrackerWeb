@@ -175,6 +175,40 @@ describe('computeDashboardMetrics', () => {
     expect(result.safeMoneyMargin).toBe(3454.5);
   });
 
+  it('keeps money received back in a fixed expense apart from its charges', () => {
+    const SPOTIFY_CAT = { id: 'cat-spotify', name: 'Spotify', color: '#22c55e', kind: 'essential' };
+    const transactions: DashboardTransactionInput[] = [
+      // Last month: plan charged, then half paid back
+      makeTx({ id: 'p1', date: '2026-04-10', amount: -17.99, category_id: SPOTIFY_CAT.id, categories: SPOTIFY_CAT }),
+      makeTx({ id: 'p2', date: '2026-04-12', amount: 9, category_id: SPOTIFY_CAT.id, categories: SPOTIFY_CAT }),
+      // This month: share received before the plan is charged
+      makeTx({ id: 'c1', date: '2026-05-02', amount: 9, category_id: SPOTIFY_CAT.id, categories: SPOTIFY_CAT }),
+    ];
+
+    const result = computeDashboardMetrics({
+      transactions,
+      essentialCategories: [{ id: SPOTIFY_CAT.id, name: SPOTIFY_CAT.name, color: SPOTIFY_CAT.color }],
+      manuallyPaidCategoryIds: new Set(),
+      previousMonthBalance: 0,
+      minMonthlyMainIncome: 0,
+      expectedMonthlyIncomeSetting: 0,
+      startDate: '2026-05-01',
+      endDate: '2026-05-31',
+      lastMonthStartDate: '2026-04-01',
+      lastMonthEndDate: '2026-04-30',
+    });
+
+    expect(result.fixedExpenses[0]).toMatchObject({
+      lastMonthAmount: 17.99,
+      currentSpent: 0,
+      currentRefunded: 9,
+      pending: 17.99,
+      isPaid: false,
+    });
+    // Month totals still net the refund against spending
+    expect(result.totalExpense).toBe(-9);
+  });
+
   it('avoids floating-point precision drift across many decimal transactions', () => {
     const transactions: DashboardTransactionInput[] = [
       makeTx({ id: '1', date: '2026-05-01', amount: -0.1, category_id: MARKET_CAT.id, categories: MARKET_CAT }),
