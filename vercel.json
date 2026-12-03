@@ -1,4 +1,15 @@
 {
+  "functions": {
+    "api/keep-supabase-awake.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "keep-supabase-awake": {
+      "schedule": "0 12 * * *",
+      "function": "api/keep-supabase-awake"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
