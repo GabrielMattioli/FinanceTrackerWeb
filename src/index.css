@@ -1584,6 +1584,17 @@ input[type="color"] {
   box-shadow: 0 0 0 3px var(--expense-light);
 }
 
+.form-group label.settings-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
 .form-hint {
   font-size: 12px;
   color: var(--text-muted);
@@ -2388,4 +2399,223 @@ input[type="color"] {
   .page-content {
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
   }
+}
+
+/* ===== PENDING: CATEGORIZE FEEDBACK & "ALL CAUGHT UP" =====
+ * A categorized row flashes green and slides out (TransactionTable drops it on
+ * animationend, then glides the rows below up); the sidebar badge bumps when the
+ * count changes; clearing the last pending one throws coins.
+ */
+
+.responsive-table tr.is-leaving {
+  pointer-events: none;
+}
+
+.responsive-table tr.is-leaving > td {
+  animation: rowCategorized 560ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes rowCategorized {
+  0% { background-color: transparent; }
+  25% { background-color: var(--income-light); }
+  55% { background-color: var(--income-light); opacity: 1; transform: none; }
+  100% { background-color: var(--income-light); opacity: 0; transform: translateX(40px); }
+}
+
+.leaving-category {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: var(--income-light);
+  color: var(--income);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: leavingPillIn 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes leavingPillIn {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.nav-badge.is-bumping {
+  animation: badgeBump 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes badgeBump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.35); background: var(--income); }
+  100% { transform: scale(1); }
+}
+
+.caught-up {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  /* Extra headroom above the badge for the coin toss. */
+  padding: 76px 20px 56px;
+  text-align: center;
+  overflow: hidden;
+}
+
+.caught-up-badge {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  margin-bottom: 10px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #22c55e 0%, #15803d 100%);
+  box-shadow: 0 8px 24px rgba(34, 197, 94, 0.35);
+  color: #fff;
+}
+
+.caught-up-badge svg {
+  width: 38px;
+  height: 38px;
+  overflow: visible;
+}
+
+.caught-up h3 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.2px;
+}
+
+.caught-up p {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.caught-up .caught-up-hint {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+/* The celebration itself: only when the count just reached zero. */
+.caught-up.is-celebrating .caught-up-badge {
+  animation: caughtUpPop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.caught-up.is-celebrating .caught-up-check {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: caughtUpDraw 360ms cubic-bezier(0.65, 0, 0.35, 1) 260ms forwards;
+}
+
+.caught-up.is-celebrating .caught-up-badge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid #22c55e;
+  animation: caughtUpRing 900ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+}
+
+.caught-up.is-celebrating h3,
+.caught-up.is-celebrating p {
+  animation: caughtUpText 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.caught-up.is-celebrating h3 { animation-delay: 300ms; }
+.caught-up.is-celebrating p { animation-delay: 380ms; }
+.caught-up.is-celebrating .caught-up-hint { animation-delay: 460ms; }
+
+/* Coins: the outer span carries the sideways drift, the inner one the toss and fall. */
+.caught-up-coins {
+  position: absolute;
+  left: 50%;
+  top: 114px; /* the badge's centre: top padding + half its height */
+  pointer-events: none;
+}
+
+.caught-up-coin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  animation: coinDrift 1300ms cubic-bezier(0.25, 0.6, 0.4, 1) var(--delay) both;
+}
+
+.caught-up-coin > span {
+  display: block;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fef08a 0%, #facc15 45%, #ca8a04 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(161, 98, 7, 0.55);
+  animation: coinToss 1300ms linear var(--delay) both;
+}
+
+.caught-up-coin.is-green > span {
+  background: radial-gradient(circle at 35% 30%, #bbf7d0 0%, #4ade80 45%, #16a34a 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(21, 128, 61, 0.55);
+}
+
+@keyframes caughtUpPop {
+  0% { transform: scale(0) rotate(-20deg); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes caughtUpDraw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes caughtUpRing {
+  from { transform: scale(1); opacity: 0.9; }
+  to { transform: scale(2.1); opacity: 0; }
+}
+
+@keyframes caughtUpText {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes coinDrift {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--x)); }
+}
+
+@keyframes coinToss {
+  0% { opacity: 0; transform: translateY(0) rotateY(0deg) scale(0.4); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  8% { opacity: 1; }
+  38% { transform: translateY(var(--peak)) rotateY(540deg) scale(1); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(var(--fall)) rotateY(1080deg) scale(0.9); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .responsive-table tr.is-leaving > td {
+    animation-name: rowCategorizedCalm;
+  }
+
+  .caught-up-coins {
+    display: none;
+  }
+
+  .nav-badge.is-bumping,
+  .caught-up.is-celebrating .caught-up-badge,
+  .caught-up.is-celebrating .caught-up-badge::after,
+  .caught-up.is-celebrating h3,
+  .caught-up.is-celebrating p {
+    animation: none;
+  }
+
+  .caught-up.is-celebrating .caught-up-check {
+    animation-duration: 1ms;
+  }
+}
+
+@keyframes rowCategorizedCalm {
+  from { background-color: var(--income-light); opacity: 1; }
+  to { background-color: var(--income-light); opacity: 0; }
 }

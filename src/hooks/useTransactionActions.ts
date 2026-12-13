@@ -26,12 +26,15 @@ export function useTransactionActions({ onDeleted }: UseTransactionActionsOption
   const deleteMutation = useBulkDeleteTransactions();
   const [idsToDelete, setIdsToDelete] = useState<string[] | null>(null);
 
-  const categorize = async (id: string, categoryId: string) => {
-    if (!categoryId) return;
+  /** Returns true when the transaction was categorized. */
+  const categorize = async (id: string, categoryId: string): Promise<boolean> => {
+    if (!categoryId) return false;
     try {
       await categoryMutation.mutateAsync({ ids: [id], categoryId });
+      return true;
     } catch (err: unknown) {
       toast.error(errorMessage(err, 'Erro ao categorizar.'));
+      return false;
     }
   };
 

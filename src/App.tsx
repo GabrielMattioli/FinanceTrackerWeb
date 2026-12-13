@@ -8,6 +8,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { queryClient } from './lib/queryClient';
+import OpeningIntro from './components/intro/OpeningIntro';
 
 const Login = lazy(() => import('./pages/Login'));
 const AppContent = lazy(() => import('./components/AppContent'));
@@ -60,6 +61,8 @@ export default function App() {
                 </Routes>
               </Suspense>
             </BrowserRouter>
+            {/* Over everything, while the app loads behind it. */}
+            <OpeningIntro />
           </ThemeProvider>
         </AuthProvider>
       </QueryClientProvider>

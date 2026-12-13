@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type AnimationEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { formatDate } from '../../utils/formatters';
 import { SignedAmount } from '../ui/SignedAmount';
@@ -32,6 +32,46 @@ interface TransactionTableProps {
   renderActions: (tx: Transaction) => ReactNode;
   actionsHeader?: string;
   actionsWidth?: number;
+  /**
+   * Rows just categorized: they flash green and slide out; onRowLeft fires when that
+   * animation ends, so the page can drop them. Remaining rows glide into the gap.
+   */
+  leavingIds?: ReadonlySet<string>;
+  onRowLeft?: (id: string) => void;
+}
+
+const prefersReducedMotion = () =>
+  typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * FLIP: after each commit, rows whose position changed are animated from where they were,
+ * so when a row leaves, the ones below slide up instead of jumping.
+ */
+function useRowGlide(enabled: boolean) {
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const tops = useRef(new Map<string, number>());
+
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!enabled || !body) return;
+    const reduce = prefersReducedMotion();
+    const next = new Map<string, number>();
+    for (const row of body.querySelectorAll<HTMLTableRowElement>('tr[data-id]')) {
+      const id = row.dataset.id ?? '';
+      const top = row.offsetTop;
+      next.set(id, top);
+      const previous = tops.current.get(id);
+      if (!reduce && previous !== undefined && previous !== top) {
+        row.animate(
+          [{ transform: `translateY(${previous - top}px)` }, { transform: 'none' }],
+          { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+        );
+      }
+    }
+    tops.current = next;
+  });
+
+  return bodyRef;
 }
 
 function SortableHeader({
@@ -71,8 +111,16 @@ export function TransactionTable({
   renderActions,
   actionsHeader = '',
   actionsWidth = 120,
+  leavingIds,
+  onRowLeft,
 }: TransactionTableProps) {
   const selectAllId = useId();
+  const bodyRef = useRowGlide(leavingIds !== undefined);
+
+  const handleRowAnimationEnd = (id: string) => (event: AnimationEvent<HTMLTableRowElement>) => {
+    // rowCategorizedCalm is the reduced-motion variant.
+    if (event.animationName.startsWith('rowCategorized')) onRowLeft?.(id);
+  };
 
   if (loading) {
     return (
@@ -124,11 +172,19 @@ export function TransactionTable({
               <th style={{ width: actionsWidth }}>{actionsHeader}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={bodyRef}>
             {transactions.map((tx) => {
               const isSelected = selection.selected.has(tx.id);
+              const isLeaving = leavingIds?.has(tx.id) ?? false;
+              const rowClass = [isSelected && 'selected', isLeaving && 'is-leaving'].filter(Boolean).join(' ');
               return (
-                <tr key={tx.id} className={isSelected ? 'selected' : ''}>
+                <tr
+                  key={tx.id}
+                  data-id={tx.id}
+                  className={rowClass}
+                  aria-hidden={isLeaving || undefined}
+                  onAnimationEnd={isLeaving ? handleRowAnimationEnd(tx.id) : undefined}
+                >
                   <td data-label="">
                     <input
                       type="checkbox"
