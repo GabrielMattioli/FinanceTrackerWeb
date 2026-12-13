@@ -1,5 +1,5 @@
 import { ArrowDownRight, ArrowUpRight, PiggyBank, Scale, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
-import { formatMoney } from '../../utils/formatters';
+import { AnimatedMoney } from './AnimatedMoney';
 import type { DashboardData } from '../../types/dashboard';
 
 interface TrendInfo {
@@ -42,7 +42,7 @@ const STAT_ICONS: Record<StatType, LucideIcon> = {
     net: Scale,
 };
 
-function StatCard({ label, value, type, baseCurrency, trend = null, comparisonLabel = '', note = null }: {
+function StatCard({ label, value, type, baseCurrency, trend = null, comparisonLabel = '', note = null, animate = false, index = 0 }: {
     label: string;
     value: number;
     type: StatType;
@@ -50,6 +50,10 @@ function StatCard({ label, value, type, baseCurrency, trend = null, comparisonLa
     trend?: TrendInfo | null;
     comparisonLabel?: string;
     note?: string | null;
+    /** Count the value up as the card arrives (dashboard entrance). */
+    animate?: boolean;
+    /** Position in the grid, to stagger the count with the card's arrival. */
+    index?: number;
 }) {
     const Icon = STAT_ICONS[type];
     return (
@@ -59,7 +63,9 @@ function StatCard({ label, value, type, baseCurrency, trend = null, comparisonLa
             </div>
             <div className="stat-info">
                 <div className="stat-label">{label}</div>
-                <div className="stat-value">{formatMoney(value, baseCurrency)}</div>
+                <div className="stat-value">
+                    <AnimatedMoney value={value} currency={baseCurrency} animate={animate} delayMs={180 + index * 70} />
+                </div>
                 <TrendBadge trend={trend} comparisonLabel={comparisonLabel} />
                 {note && <div className="stat-note">{note}</div>}
             </div>
@@ -67,7 +73,7 @@ function StatCard({ label, value, type, baseCurrency, trend = null, comparisonLa
     );
 }
 
-export default function StatGrid({ data, baseCurrency, year, month }: { data: DashboardData | null; baseCurrency: string; year: number; month: number }) {
+export default function StatGrid({ data, baseCurrency, year, month, animateEntrance = false }: { data: DashboardData | null; baseCurrency: string; year: number; month: number; animateEntrance?: boolean }) {
     const now = new Date();
     const currentYear = now.getFullYear();
     const currentMonth = now.getMonth() + 1;
@@ -87,15 +93,17 @@ export default function StatGrid({ data, baseCurrency, year, month }: { data: Da
 
     return (
         <div className="stat-grid">
-            <StatCard label="Total de Entradas" value={data?.totalIncome ?? 0} type="income" baseCurrency={baseCurrency} trend={incomeTrend} comparisonLabel={comparisonLabel} />
-            <StatCard label="Total de Saídas" value={data?.totalExpense ?? 0} type="expense" baseCurrency={baseCurrency} trend={expenseTrend} comparisonLabel={comparisonLabel} />
-            <StatCard label="Total Poupado" value={data?.totalSaved ?? 0} type="saved" baseCurrency={baseCurrency} trend={savedTrend} comparisonLabel={comparisonLabel} />
+            <StatCard label="Total de Entradas" value={data?.totalIncome ?? 0} type="income" baseCurrency={baseCurrency} animate={animateEntrance} index={0} trend={incomeTrend} comparisonLabel={comparisonLabel} />
+            <StatCard label="Total de Saídas" value={data?.totalExpense ?? 0} type="expense" baseCurrency={baseCurrency} animate={animateEntrance} index={1} trend={expenseTrend} comparisonLabel={comparisonLabel} />
+            <StatCard label="Total Poupado" value={data?.totalSaved ?? 0} type="saved" baseCurrency={baseCurrency} animate={animateEntrance} index={2} trend={savedTrend} comparisonLabel={comparisonLabel} />
             {isPastMonth && (
                 <StatCard
                     label="Saldo Líquido"
                     value={data?.netBalance ?? 0}
                     type="net"
                     baseCurrency={baseCurrency}
+                    animate={animateEntrance}
+                    index={3}
                 />
             )}
         </div>
