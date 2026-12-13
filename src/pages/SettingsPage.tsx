@@ -1,8 +1,14 @@
 import { useState, type ChangeEvent } from 'react';
-import { Coins } from 'lucide-react';
+import { Coins, Play } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useSettings } from '../hooks/useSettings';
 import { useTheme, type ThemePreference } from '../context/ThemeContext';
+import {
+  readIntroPrefs,
+  requestIntroReplay,
+  writeIntroPrefs,
+  type IntroPrefs,
+} from '../components/intro/introPrefs';
 
 export default function SettingsPage() {
   const {
@@ -19,6 +25,13 @@ export default function SettingsPage() {
   const [draftExpectedIncome, setDraftExpectedIncome] = useState<string | null>(null);
   const [updatingInitialBalance, setUpdatingInitialBalance] = useState(false);
   const [draftInitialBalance, setDraftInitialBalance] = useState<string | null>(null);
+  const [introPrefs, setIntroPrefs] = useState<IntroPrefs>(readIntroPrefs);
+
+  const updateIntroPrefs = (patch: Partial<IntroPrefs>) => {
+    const next = { ...introPrefs, ...patch };
+    writeIntroPrefs(next);
+    setIntroPrefs(next);
+  };
 
   const localInitialBalance = draftInitialBalance ?? String(initialBalance);
   const localExpectedIncome =
@@ -90,6 +103,45 @@ export default function SettingsPage() {
           </select>
           <p className="form-hint">
             Por padrão o aplicativo acompanha o tema do seu sistema operacional.
+          </p>
+        </div>
+
+        <div className="form-group" style={{ marginTop: 24 }}>
+          <label htmlFor="settings-intro-enabled">Abertura</label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <label className="settings-check">
+              <input
+                id="settings-intro-enabled"
+                type="checkbox"
+                className="custom-checkbox"
+                checked={introPrefs.enabled}
+                onChange={(e) => updateIntroPrefs({ enabled: e.target.checked })}
+              />
+              Mostrar a animação ao abrir o app
+            </label>
+            <label className="settings-check">
+              <input
+                type="checkbox"
+                className="custom-checkbox"
+                checked={introPrefs.sound}
+                onChange={(e) => updateIntroPrefs({ sound: e.target.checked })}
+              />
+              Tocar sons (abertura e ao zerar as pendentes)
+            </label>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ alignSelf: 'flex-start' }}
+              onClick={requestIntroReplay}
+            >
+              <Play size={14} aria-hidden="true" />
+              Ver abertura
+            </button>
+          </div>
+          <p className="form-hint">
+            Vale só para este dispositivo. Ela aparece uma vez cada vez que você abre o app. Alguns
+            navegadores só liberam o som depois que você interage com a página; no app instalado ele
+            costuma tocar direto.
           </p>
         </div>
 

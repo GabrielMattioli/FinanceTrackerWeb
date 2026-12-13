@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { LogOut, Wallet } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -10,6 +10,27 @@ interface SidebarProps {
   /** Mobile drawer state (the sidebar is always visible on desktop). */
   isOpen?: boolean;
   onClose?: () => void;
+}
+
+/** The pending count; bumps when it changes (each categorization ticks it down). */
+function PendingBadge({ count }: { count: number }) {
+  const [shown, setShown] = useState(count);
+  const [bumps, setBumps] = useState(0);
+  if (count !== shown) {
+    setShown(count);
+    setBumps((n) => n + 1);
+  }
+
+  return (
+    <span
+      // A new key per change restarts the bump animation.
+      key={bumps}
+      className={bumps > 0 ? 'nav-badge is-bumping' : 'nav-badge'}
+      aria-label={`${count} pendentes`}
+    >
+      {count > 99 ? '99+' : count}
+    </span>
+  );
 }
 
 export default function Sidebar({ pendingCount = 0, isOpen = false, onClose }: SidebarProps) {
@@ -65,11 +86,7 @@ export default function Sidebar({ pendingCount = 0, isOpen = false, onClose }: S
                 >
                   <Icon size={16} aria-hidden="true" />
                   {label}
-                  {path === '/pending' && pendingCount > 0 && (
-                    <span className="nav-badge" aria-label={`${pendingCount} pendentes`}>
-                      {pendingCount > 99 ? '99+' : pendingCount}
-                    </span>
-                  )}
+                  {path === '/pending' && pendingCount > 0 && <PendingBadge count={pendingCount} />}
                 </NavLink>
               ))}
             </div>

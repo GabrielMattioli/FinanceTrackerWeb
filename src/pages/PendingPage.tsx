@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { PartyPopper, Search, SearchX, Tag, Trash2, Wand2 } from 'lucide-react';
+import { Check, Search, SearchX, Tag, Trash2, Wand2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
@@ -9,15 +9,24 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Modal } from '../components/ui/Modal';
 import { EmptyState } from '../components/ui/EmptyState';
 import { TransactionTable } from '../components/transactions/TransactionTable';
+import { AllCaughtUp } from '../components/transactions/AllCaughtUp';
 import { Pagination } from '../components/transactions/Pagination';
 import { BulkActionBar } from '../components/transactions/BulkActionBar';
 import { CategorySelect } from '../components/transactions/CategorySelect';
 import { DeleteAction, IconAction, IgnoreToggleAction } from '../components/transactions/RowActions';
 import { useCategories, useSaveCategoryRule } from '../hooks/queries/useCategoryQueries';
-import { usePendingTransactions } from '../hooks/queries/useTransactionQueries';
+import { usePendingCount, usePendingTransactions } from '../hooks/queries/useTransactionQueries';
 import type { Transaction } from '../types/domain';
 
 const PAGE_SIZE = 50;
+
+/** A row on its way out after being categorized (see `leaving` in PendingPage). */
+interface LeavingRow {
+  tx: Transaction;
+  /** Where it sat in the list, so it leaves from its own place. */
+  index: number;
+  categoryId: string;
+}
 
 function suggestKeyword(description: string): string {
   const firstSegment = description.split(' - ')[0]?.trim() || description.trim();
@@ -58,15 +67,72 @@ export default function PendingPage() {
   const busy = actions.isCategorizing || actions.isDeleting;
   const savingRule = saveRuleMutation.isPending;
 
+  // Categorizing is optimistic, so a row leaves the cached list at once. Keep a copy here
+  // until its exit animation ends, at the place it had, so it can be seen going.
+  const [leaving, setLeaving] = useState<ReadonlyMap<string, LeavingRow>>(new Map());
+  const leavingIds = useMemo(() => new Set(leaving.keys()), [leaving]);
+  const displayed = useMemo(() => {
+    const list = [...transactions];
+    const missing = [...leaving.values()]
+      .filter(({ tx }) => !list.some((t) => t.id === tx.id))
+      .sort((a, b) => a.index - b.index);
+    for (const { tx, index } of missing) list.splice(Math.min(index, list.length), 0, tx);
+    return list;
+  }, [transactions, leaving]);
+
+  const markLeaving = (ids: readonly string[], categoryId: string) => {
+    setLeaving((current) => {
+      const next = new Map(current);
+      for (const id of ids) {
+        const index = transactions.findIndex((t) => t.id === id);
+        if (index >= 0) next.set(id, { tx: transactions[index], index, categoryId });
+      }
+      return next;
+    });
+  };
+
+  const dropLeaving = (ids: readonly string[]) => {
+    setLeaving((current) => {
+      if (!ids.some((id) => current.has(id))) return current;
+      const next = new Map(current);
+      for (const id of ids) next.delete(id);
+      return next;
+    });
+  };
+
+  const handleCategorize = async (tx: Transaction, categoryId: string) => {
+    if (!categoryId) return;
+    markLeaving([tx.id], categoryId);
+    // On failure the row is restored to the list: stop animating it away.
+    if (!(await actions.categorize(tx.id, categoryId))) dropLeaving([tx.id]);
+  };
+
+  // "Tudo em dia!" is celebrated when the pending count drops to zero while you're here,
+  // not when you open the page with nothing pending.
+  const { data: pendingCount } = usePendingCount();
+  const [seenCount, setSeenCount] = useState(pendingCount);
+  const [celebrate, setCelebrate] = useState(false);
+  if (pendingCount !== seenCount) {
+    setSeenCount(pendingCount);
+    if (pendingCount === 0 && (seenCount ?? 0) > 0) setCelebrate(true);
+    else if ((pendingCount ?? 0) > 0) setCelebrate(false);
+  }
+
+  const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+
   const changePage = (next: number) => {
     setPage(next);
     clearSelection();
   };
 
   const handleBulkApply = async () => {
-    if (await actions.categorizeMany(Array.from(selected), bulkCategory)) {
+    const ids = Array.from(selected);
+    markLeaving(ids, bulkCategory);
+    if (await actions.categorizeMany(ids, bulkCategory)) {
       clearSelection();
       setBulkCategory('');
+    } else {
+      dropLeaving(ids);
     }
   };
 
@@ -149,29 +215,45 @@ export default function PendingPage() {
       </BulkActionBar>
 
       <TransactionTable
-        transactions={transactions}
+        transactions={displayed}
         loading={loading}
         baseCurrency={baseCurrency}
         selection={selection}
         actionsHeader="Categorizar"
         actionsWidth={270}
+        leavingIds={leavingIds}
+        onRowLeft={(id) => dropLeaving([id])}
         empty={
           isSearching ? (
             <EmptyState icon={SearchX} title={`Nenhuma pendente encontrada para “${debouncedSearch.trim()}”.`} />
           ) : (
-            <EmptyState
-              icon={PartyPopper}
-              title="Nenhuma transação pendente!"
-              hint="Importe um extrato CSV para trazer novas transações."
-            />
+            <AllCaughtUp celebrate={celebrate} />
           )
         }
-        renderActions={(tx) => (
+        renderActions={(tx) => {
+          const gone = leaving.get(tx.id);
+          if (gone) {
+            const category = categoryById.get(gone.categoryId);
+            return (
+              <span
+                className="leaving-category"
+                style={
+                  category?.color
+                    ? { color: category.color, background: `color-mix(in srgb, ${category.color} 16%, transparent)` }
+                    : undefined
+                }
+              >
+                <Check size={13} strokeWidth={3} aria-hidden="true" />
+                {category?.name ?? 'Categorizada'}
+              </span>
+            );
+          }
+          return (
           <>
             <CategorySelect
               categories={categories}
               value=""
-              onChange={(categoryId) => void actions.categorize(tx.id, categoryId)}
+              onChange={(categoryId) => void handleCategorize(tx, categoryId)}
               placeholder="— categorizar —"
               ariaLabel={`Categorizar ${tx.description}`}
             />
@@ -185,7 +267,8 @@ export default function PendingPage() {
             <IgnoreToggleAction tx={tx} onToggle={(t) => void actions.toggleIgnore(t)} />
             <DeleteAction tx={tx} onDelete={actions.requestDelete} />
           </>
-        )}
+          );
+        }}
       />
 
       <Pagination page={page} totalPages={totalPages} onPageChange={changePage} />
