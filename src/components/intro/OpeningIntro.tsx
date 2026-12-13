@@ -8,12 +8,9 @@ import {
 } from 'react';
 import { INTRO_TIMELINE as T } from './introTimeline';
 import { startIntroSound, type IntroSound } from './introSound';
-import {
-  markPlayedThisLaunch,
-  onIntroReplay,
-  readIntroPrefs,
-  shouldPlayOnLaunch,
-} from './introPrefs';
+import { markPlayedThisLaunch, onIntroReplay, readIntroPrefs } from './introPrefs';
+import { getIntroPhase, setIntroPhase } from './introPhase';
+import { flyIntoLogo, findLogoTarget, type FlightParts } from './flyIntoLogo';
 import './openingIntro.css';
 
 const ms = (value: number) => `${value}ms`;
@@ -38,7 +35,6 @@ const TIMELINE_VARS = {
   '--t-sheen': ms(T.sheenStart),
   '--t-word': ms(T.wordStart),
   '--t-word-stagger': ms(T.wordStagger),
-  '--t-exit': ms(T.exitStart),
   '--t-exit-dur': ms(T.exitDuration),
 } as CSSProperties;
 
@@ -71,14 +67,63 @@ interface IntroSceneProps {
   onDone: () => void;
 }
 
-function IntroScene({ onDone }: IntroSceneProps) {
-  const [leaving, setLeaving] = useState(false);
-  const soundRef = useRef<IntroSound | null>(null);
+type ExitMode = 'none' | 'flight' | 'zoom' | 'skip';
 
-  const skip = useCallback(() => {
-    setLeaving(true);
-    soundRef.current?.stop(320);
+const EXIT_CLASS: Record<ExitMode, string> = {
+  none: 'ft-intro',
+  flight: 'ft-intro is-flying',
+  zoom: 'ft-intro is-exiting',
+  skip: 'ft-intro is-leaving',
+};
+
+const FLIGHT_PARTS: (keyof FlightParts)[] = [
+  'backdrop', 'emblem', 'word', 'glow', 'tile', 'tint', 'wallet', 'walletFit', 'coin', 'star',
+];
+
+/** The elements the hand-off animates, marked with data-part in the markup below. */
+function collectParts(root: HTMLElement | null): FlightParts | null {
+  if (!root) return null;
+  const found: Partial<Record<keyof FlightParts, Element>> = {};
+  for (const key of FLIGHT_PARTS) {
+    const el = root.querySelector(`[data-part="${key}"]`);
+    if (!el) return null;
+    found[key] = el;
+  }
+  return found as FlightParts;
+}
+
+function IntroScene({ onDone }: IntroSceneProps) {
+  const [exit, setExit] = useState<ExitMode>('none');
+  const exitRef = useRef<ExitMode>('none');
+  const soundRef = useRef<IntroSound | null>(null);
+  const onDoneRef = useRef(onDone);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  });
+
+  const beginExit = useCallback((requested: 'zoom' | 'skip') => {
+    if (exitRef.current !== 'none') return;
+    // The app starts showing through now: the dashboard can begin its entrance.
+    setIntroPhase('revealing');
+
+    let mode: Exclude<ExitMode, 'none'> = requested;
+    if (requested === 'skip') {
+      soundRef.current?.stop(320);
+    } else {
+      const target = findLogoTarget();
+      const parts = collectParts(rootRef.current);
+      if (target && parts) {
+        mode = 'flight';
+        void flyIntoLogo(parts, target).then(() => onDoneRef.current());
+      }
+    }
+    exitRef.current = mode;
+    setExit(mode);
   }, []);
+
+  const skip = useCallback(() => beginExit('skip'), [beginExit]);
 
   useEffect(() => {
     markPlayedThisLaunch();
@@ -95,14 +140,16 @@ function IntroScene({ onDone }: IntroSceneProps) {
       }
     };
     window.addEventListener('keydown', onKey);
+    const exitTimer = window.setTimeout(() => beginExit('zoom'), T.exitStart);
 
     return () => {
+      window.clearTimeout(exitTimer);
       window.removeEventListener('keydown', onKey);
       // Let the chord's tail ring out under the app instead of cutting it.
       sound?.stop(900);
       soundRef.current = null;
     };
-  }, [skip]);
+  }, [beginExit, skip]);
 
   const handleAnimationEnd = (event: AnimationEvent<HTMLDivElement>) => {
     const isExit = event.animationName === 'ftIntroOut' || event.animationName === 'ftIntroSkip';
@@ -128,16 +175,19 @@ function IntroScene({ onDone }: IntroSceneProps) {
 
   return (
     <div
-      className={leaving ? 'ft-intro is-leaving' : 'ft-intro'}
+      ref={rootRef}
+      className={EXIT_CLASS[exit]}
       style={TIMELINE_VARS}
       onClick={skip}
       onAnimationEnd={handleAnimationEnd}
     >
-      <div className="ft-intro__grid" aria-hidden="true" />
+      <div data-part="backdrop" className="ft-intro__backdrop" aria-hidden="true">
+        <div className="ft-intro__grid" />
+      </div>
 
       <div className="ft-intro__stage" aria-hidden="true">
-        <div className="ft-intro__emblem">
-          <div className="ft-intro__glow" />
+        <div data-part="emblem" className="ft-intro__emblem">
+          <div data-part="glow" className="ft-intro__glow" />
           <div className="ft-intro__burst">
             {SPARKS.map((spark, i) => (
               <span
@@ -153,6 +203,11 @@ function IntroScene({ onDone }: IntroSceneProps) {
               <linearGradient id="ftIntroTileFill" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0" stopColor="#22c55e" />
                 <stop offset="1" stopColor="#15803d" />
+              </linearGradient>
+              {/* The sidebar logo's fill (theme accent), for the hand-off. */}
+              <linearGradient id="ftIntroTintFill" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" style={{ stopColor: 'var(--accent)' }} />
+                <stop offset="1" style={{ stopColor: 'var(--accent-hover)' }} />
               </linearGradient>
               <linearGradient id="ftIntroBarFill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0" stopColor="#86efac" />
@@ -170,26 +225,41 @@ function IntroScene({ onDone }: IntroSceneProps) {
 
             {/* Act 2: the app icon. */}
             <g className="ft-intro__tile">
-              <rect x="20" y="20" width="160" height="160" rx="36" fill="url(#ftIntroTileFill)" />
+              <rect data-part="tile" x="20" y="20" width="160" height="160" rx="36" fill="url(#ftIntroTileFill)" />
+              {/* Same corner ratio as the sidebar logo (10px on 36px). */}
+              <rect
+                data-part="tint"
+                className="ft-intro__tint"
+                x="20"
+                y="20"
+                width="160"
+                height="160"
+                rx="44"
+                fill="url(#ftIntroTintFill)"
+              />
               <g clipPath="url(#ftIntroTileClip)">
                 <rect className="ft-intro__sheen" x="-60" y="0" width="60" height="200" fill="url(#ftIntroSheenFill)" />
               </g>
             </g>
-            <g
-              className="ft-intro__wallet"
-              transform="translate(46 46) scale(4.5)"
-              fill="none"
-              stroke="#fff"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              {WALLET_PATHS.map((d, i) => (
-                <path key={d} d={d} pathLength={1} style={{ '--i': i } as CSSProperties} />
-              ))}
+            <g data-part="walletFit" className="ft-intro__wallet-fit">
+              <g
+                data-part="wallet"
+                className="ft-intro__wallet"
+                transform="translate(46 46) scale(4.5)"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                {WALLET_PATHS.map((d, i) => (
+                  <path key={d} d={d} pathLength={1} style={{ '--i': i } as CSSProperties} />
+                ))}
+              </g>
             </g>
-            <circle className="ft-intro__coin" cx="134" cy="109" r="3.6" fill="#fde047" />
+            <circle data-part="coin" className="ft-intro__coin" cx="134" cy="109" r="3.6" fill="#fde047" />
             <path
+              data-part="star"
               className="ft-intro__star"
               d="M162 26 Q163.6 36.4 174 38 Q163.6 39.6 162 50 Q160.4 39.6 150 38 Q160.4 36.4 162 26Z"
               fill="#fff"
@@ -220,7 +290,7 @@ function IntroScene({ onDone }: IntroSceneProps) {
           </svg>
         </div>
 
-        <div className="ft-intro__word">
+        <div data-part="word" className="ft-intro__word">
           {letters(WORD_MAIN, false)}
           {letters(WORD_ACCENT, true)}
         </div>
@@ -246,10 +316,25 @@ function IntroScene({ onDone }: IntroSceneProps) {
  */
 export default function OpeningIntro() {
   const nextId = useRef(1);
-  const [playId, setPlayId] = useState<number | null>(() => (shouldPlayOnLaunch() ? 0 : null));
+  const [playId, setPlayId] = useState<number | null>(() => (getIntroPhase() === 'playing' ? 0 : null));
 
-  useEffect(() => onIntroReplay(() => setPlayId(nextId.current++)), []);
+  useEffect(
+    () =>
+      onIntroReplay(() => {
+        setIntroPhase('playing');
+        setPlayId(nextId.current++);
+      }),
+    [],
+  );
 
   if (playId === null) return null;
-  return <IntroScene key={playId} onDone={() => setPlayId(null)} />;
+  return (
+    <IntroScene
+      key={playId}
+      onDone={() => {
+        setIntroPhase('idle');
+        setPlayId(null);
+      }}
+    />
+  );
 }

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { ShieldCheck, AlertCircle, Info, TrendingDown, Target, type LucideIcon } from 'lucide-react';
 import { formatMoney } from '../../utils/formatters';
+import { AnimatedMoney } from './AnimatedMoney';
 import type { DashboardData } from '../../types/dashboard';
 
 interface MarginStatus {
@@ -27,7 +28,7 @@ function marginStatus(safe: number, safePct: number): MarginStatus {
   return { color: 'var(--info)', label: 'Excelente', message: 'Grande parte da sua renda está livre! Ótimo momento para investir.', Icon: ShieldCheck };
 }
 
-export default function SafetyMarginCard({ data, baseCurrency }: { data: DashboardData | null; baseCurrency: string }) {
+export default function SafetyMarginCard({ data, baseCurrency, animateEntrance = false }: { data: DashboardData | null; baseCurrency: string; animateEntrance?: boolean }) {
   const accumulated = Number(data?.accumulatedBalance ?? data?.netBalance ?? 0);
   const pendingIncome = Number(data?.pendingIncome || 0);
   const projected = accumulated + pendingIncome;
@@ -49,7 +50,9 @@ export default function SafetyMarginCard({ data, baseCurrency }: { data: Dashboa
 
       <div className="safety-hero">
         <div className="safety-hero-label">Livre para Gastar</div>
-        <div className="safety-hero-value">{money(safe)}</div>
+        <div className="safety-hero-value">
+          <AnimatedMoney value={safe} currency={baseCurrency} animate={animateEntrance} delayMs={380} />
+        </div>
         <div className="safety-pills">
           <span className="safety-pill">
             Total Projetado: <strong>{money(projected)}</strong>

@@ -2619,3 +2619,65 @@ input[type="color"] {
   from { background-color: var(--income-light); opacity: 1; }
   to { background-color: var(--income-light); opacity: 0; }
 }
+
+/* ===== DASHBOARD ENTRANCE =====
+ * The first time the dashboard shows its numbers after the app opens (DashboardPage adds
+ * .dash-entrance; it starts as the intro hands off). Cards rise in turn, the safety bar and
+ * fixed-expense bars fill left to right, category bars grow. Fill mode is "backwards", not
+ * "both", so nothing is held afterwards (the stat cards' hover lift keeps working).
+ */
+.dash-entrance .stat-card,
+.dash-entrance > .card,
+.dash-entrance .chart-card {
+  animation: dashRise 620ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.dash-entrance .stat-card:nth-child(2) { animation-delay: 70ms; }
+.dash-entrance .stat-card:nth-child(3) { animation-delay: 140ms; }
+.dash-entrance .stat-card:nth-child(4) { animation-delay: 210ms; }
+.dash-entrance > .safety-card { animation-delay: 260ms; }
+.dash-entrance > .fixed-expenses-card { animation-delay: 340ms; }
+.dash-entrance .chart-card:nth-child(1) { animation-delay: 420ms; }
+.dash-entrance .chart-card:nth-child(2) { animation-delay: 500ms; }
+
+.dash-entrance .safety-bar-reserved {
+  animation: dashWipe 700ms cubic-bezier(0.22, 1, 0.36, 1) 520ms backwards;
+}
+
+.dash-entrance .safety-bar-free {
+  animation: dashWipe 500ms cubic-bezier(0.22, 1, 0.36, 1) 1000ms backwards;
+}
+
+.dash-entrance .fixed-progress-fill {
+  animation: dashWipe 900ms cubic-bezier(0.22, 1, 0.36, 1) 640ms backwards;
+}
+
+.dash-entrance .recharts-bar-rectangle .recharts-rectangle {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: dashGrowX 800ms cubic-bezier(0.22, 1, 0.36, 1) 760ms backwards;
+}
+
+.dash-entrance .recharts-label-list {
+  animation: dashFade 400ms ease-out 1350ms backwards;
+}
+
+@keyframes dashRise {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes dashWipe {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes dashGrowX {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes dashFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
