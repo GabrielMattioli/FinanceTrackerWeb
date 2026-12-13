@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { Modal } from './ui/Modal';
 import { importCsv, type ImportCsvResult } from '../api/import';
 import type { ColumnMapping } from '../utils/csvImport';
+import { useCountUp, prefersReducedMotion } from '../hooks/useCountUp';
 
 type DoneResult = Extract<ImportCsvResult, { kind: 'done' }>;
 type MappingRequest = Extract<ImportCsvResult, { kind: 'needs-mapping' }>;
@@ -21,6 +22,20 @@ const EMPTY_COLUMNS: ManualColumns = { dateColumn: '', descColumn: '', amountCol
 interface ImportModalProps {
   onClose: () => void;
   onSuccess: () => void;
+}
+
+/** One result number that counts up as the result appears. */
+function ResultStat({ value, label, tone, delayMs }: { value: number; label: string; tone: string; delayMs: number }) {
+  const [animate] = useState(() => value > 0 && !prefersReducedMotion());
+  const shown = Math.round(useCountUp(value, animate, delayMs, 900));
+  return (
+    <div className={`import-stat ${tone}`} style={{ animationDelay: `${delayMs}ms` }}>
+      {/* The live region reads the final number, not every step of the count. */}
+      <span className="count" aria-hidden="true">{shown}</span>
+      <span className="sr-only">{value}</span>
+      <span className="label-text">{label}</span>
+    </div>
+  );
 }
 
 export default function ImportModal({ onClose, onSuccess }: ImportModalProps) {
@@ -232,18 +247,9 @@ export default function ImportModal({ onClose, onSuccess }: ImportModalProps) {
 
       {result && (
         <div className="import-result" style={{ marginTop: 16 }} role="status">
-          <div className="import-stat success">
-            <span className="count">{result.imported}</span>
-            <span className="label-text">Importadas</span>
-          </div>
-          <div className="import-stat skipped">
-            <span className="count">{result.duplicates}</span>
-            <span className="label-text">Já existentes</span>
-          </div>
-          <div className="import-stat error">
-            <span className="count">{result.invalid}</span>
-            <span className="label-text">Linhas inválidas</span>
-          </div>
+          <ResultStat value={result.imported} label="Importadas" tone="success" delayMs={0} />
+          <ResultStat value={result.duplicates} label="Já existentes" tone="skipped" delayMs={90} />
+          <ResultStat value={result.invalid} label="Linhas inválidas" tone="error" delayMs={180} />
         </div>
       )}
     </Modal>

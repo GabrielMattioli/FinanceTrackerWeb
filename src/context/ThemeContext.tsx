@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
@@ -50,7 +50,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const theme: ResolvedTheme = preference === 'system' ? systemTheme : preference;
 
-  useEffect(() => {
+  // Layout effect: the attribute must be on <html> by the time a theme change commits,
+  // so the view transition in ThemeToggle captures the new theme.
+  useLayoutEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
     if (meta) {
       meta.content = preference === 'system' ? 'light dark' : preference;

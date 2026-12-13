@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { useTheme } from '../context/ThemeContext';
 import {
   invalidateTransactionRelatedQueries,
   usePendingCount,
@@ -13,6 +12,7 @@ import ImportModal from './ImportModal';
 import InitialBalanceModal from './InitialBalanceModal';
 import { ErrorBoundary } from './ErrorBoundary';
 import { pageTitle } from '../navigation';
+import { useSettleNavigationTransition } from './navTransition';
 
 const DashboardPage = lazy(() => import('../pages/DashboardPage'));
 const PendingPage = lazy(() => import('../pages/PendingPage'));
@@ -31,10 +31,10 @@ function PageFallback() {
 
 export default function AppContent() {
   const location = useLocation();
+  useSettleNavigationTransition();
   const qc = useQueryClient();
   const [showImport, setShowImport] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const { theme, toggleTheme } = useTheme();
   const { data: pendingCount = 0 } = usePendingCount();
 
   const title = pageTitle(location.pathname);
@@ -60,8 +60,6 @@ export default function AppContent() {
         <Topbar
           title={title}
           onImportClick={() => setShowImport(true)}
-          theme={theme}
-          toggleTheme={toggleTheme}
           onMenuClick={() => setIsSidebarOpen(true)}
         />
 

@@ -13,6 +13,7 @@ import FixedExpensesCard from '../components/dashboard/FixedExpensesCard';
 import DashboardCharts from '../components/dashboard/DashboardCharts';
 import { DashboardSkeleton } from '../components/dashboard/DashboardSkeleton';
 import { useAppRevealed } from '../components/intro/introPhase';
+import { prefersReducedMotion } from '../hooks/useCountUp';
 
 type EnterAnimation = 'left' | 'right' | 'fade';
 
@@ -23,8 +24,6 @@ type EnterAnimation = 'left' | 'right' | 'fade';
  */
 const entrance = { played: false };
 
-const prefersReducedMotion = () =>
-  typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export default function DashboardPage() {
   const { baseCurrency } = useSettings();

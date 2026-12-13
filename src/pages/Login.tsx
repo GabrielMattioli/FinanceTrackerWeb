@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Wallet, Sun, Moon, ArrowLeft } from 'lucide-react';
+import { Wallet, ArrowLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../supabaseClient';
-import { useTheme } from '../context/ThemeContext';
+import ThemeToggle from '../components/ThemeToggle';
 import { useAuth } from '../context/AuthContext';
 
 function translateAuthError(message: string): string {
@@ -33,7 +33,6 @@ const Login = () => {
   const [mode, setMode] = useState<'login' | 'reset'>('login');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const { theme, toggleTheme } = useTheme();
 
   if (session) {
     return <Navigate to="/dashboard" replace />;
@@ -109,15 +108,7 @@ const Login = () => {
       }}
     >
       <div style={{ position: 'absolute', top: '24px', right: '24px' }}>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={toggleTheme}
-          aria-label={theme === 'dark' ? 'Mudar para tema claro' : 'Mudar para tema escuro'}
-          style={{ padding: '8px' }}
-        >
-          {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
-        </button>
+        <ThemeToggle size={20} />
       </div>
       <div className="card" style={{ width: '100%', maxWidth: '400px', padding: '40px 30px' }}>
         <div

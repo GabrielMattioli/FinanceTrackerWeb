@@ -4,6 +4,7 @@ import { LogOut, Wallet } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { NAV_SECTIONS } from '../navigation';
+import { useTransitionNavigate } from './navTransition';
 
 interface SidebarProps {
   pendingCount?: number;
@@ -36,6 +37,7 @@ function PendingBadge({ count }: { count: number }) {
 export default function Sidebar({ pendingCount = 0, isOpen = false, onClose }: SidebarProps) {
   const { signOut } = useAuth();
   const asideRef = useRef<HTMLElement>(null);
+  const transitionNavigate = useTransitionNavigate();
 
   // Mobile drawer: Esc closes it, focus moves in on open and back on close.
   useEffect(() => {
@@ -80,13 +82,19 @@ export default function Sidebar({ pendingCount = 0, isOpen = false, onClose }: S
               {section.items.map(({ path, label, icon: Icon }) => (
                 <NavLink
                   key={path}
-                  viewTransition
                   to={path}
+                  onClick={(event) => transitionNavigate(event, path)}
                   className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
                 >
-                  <Icon size={16} aria-hidden="true" />
-                  {label}
-                  {path === '/pending' && pendingCount > 0 && <PendingBadge count={pendingCount} />}
+                  {({ isActive }) => (
+                    <>
+                      {/* One at a time: on navigation the view transition glides it to the new item. */}
+                      {isActive && <span className="nav-indicator" aria-hidden="true" />}
+                      <Icon size={16} aria-hidden="true" />
+                      {label}
+                      {path === '/pending' && pendingCount > 0 && <PendingBadge count={pendingCount} />}
+                    </>
+                  )}
                 </NavLink>
               ))}
             </div>

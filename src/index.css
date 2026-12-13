@@ -2681,3 +2681,114 @@ input[type="color"] {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+/* ===== SMALL TOUCHES =====
+ * Theme switch: with view transitions, the new theme spreads in a circle from the toggle
+ * (ThemeToggle animates ::view-transition-new(root)); the icon turns sun <-> moon.
+ * Navigation: the active item's bar glides to the new item and the page cross-fades
+ * (navTransition.ts). The import result counts up. The safety margin's status
+ * color eases between green, yellow and red instead of snapping.
+ */
+
+.theme-toggle-icon {
+  display: inline-flex;
+}
+
+.theme-toggle-icon.is-turning {
+  animation: themeIconTurn 520ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes themeIconTurn {
+  from { transform: rotate(-120deg) scale(0.4); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+:root.vt-theme::view-transition-old(root),
+:root.vt-theme::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* During the theme reveal the page and the nav bar stay part of the root snapshot,
+   so the circle uncovers everything at once. */
+:root.vt-theme .page-content,
+:root.vt-theme .nav-indicator {
+  view-transition-name: none;
+}
+
+.nav-link.active::before {
+  content: none;
+}
+
+.nav-indicator {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  background: var(--accent);
+  border-radius: 0 2px 2px 0;
+  view-transition-name: nav-indicator;
+}
+
+::view-transition-group(nav-indicator) {
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page-content {
+  view-transition-name: page;
+}
+
+::view-transition-old(page) {
+  animation: vtPageOut 140ms ease-in both;
+}
+
+::view-transition-new(page) {
+  animation: vtPageIn 280ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+}
+
+@keyframes vtPageOut {
+  to { opacity: 0; }
+}
+
+@keyframes vtPageIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.import-stat {
+  animation: importStatIn 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+@keyframes importStatIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+@property --status-color {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+.safety-card {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1), --status-color 0.7s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle-icon.is-turning,
+  .import-stat {
+    animation: none;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
+  .safety-card {
+    transition: none;
+  }
+}
