@@ -12,7 +12,8 @@ function getTrend(current: number, previous: number, invertFavorable = false): T
     if (previous === 0 && current === 0) return null;
     if (previous === 0) return { pct: 100, direction: 'up', favorable: !invertFavorable };
 
-    const pct = ((current - previous) / previous) * 100;
+    // Divide by |previous| so the sign follows the change: going from −210 to +740 is a rise.
+    const pct = ((current - previous) / Math.abs(previous)) * 100;
     const direction = pct > 0 ? 'up' : pct < 0 ? 'down' : 'neutral';
     const favorable = invertFavorable ? pct <= 0 : pct >= 0;
 
