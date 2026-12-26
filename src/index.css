@@ -2792,3 +2792,18 @@ input[type="color"] {
     transition: none;
   }
 }
+
+/* ===== TOUCH: NO FOCUS ZOOM ON iOS =====
+ * iOS zooms the page in when a focused field's text is under 16px, and stays zoomed
+ * after the field is gone (e.g. from the login to the dashboard). Keep fields at 16px
+ * on touch screens; the compound selectors outrank the compact variants above.
+ */
+@media (pointer: coarse) {
+  .input,
+  .select,
+  .form-control,
+  .select.select-compact,
+  .row-actions .select {
+    font-size: 16px;
+  }
+}
