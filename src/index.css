@@ -2062,6 +2062,10 @@ input[type="color"] {
   color: var(--income);
 }
 
+.fixed-toggle.is-auto {
+  cursor: default;
+}
+
 .fixed-toggle:disabled {
   opacity: 0.5;
   cursor: wait;

@@ -23,8 +23,15 @@ export interface FixedExpense {
   currentSpent: number;
   /** Money received back into the category this month (e.g. a shared plan split). */
   currentRefunded: number;
+  /** Real cost this month: charges minus money received back, never below zero. */
+  currentNet: number;
+  /** Real cost in the previous month: charges minus money received back, never below zero. */
+  lastMonthNet: number;
   pending: number;
+  /** Paid automatically (isAutoPaid) or by hand (isManuallyPaid). */
   isPaid: boolean;
+  /** This month's charges reached the previous month's. */
+  isAutoPaid: boolean;
   isManuallyPaid: boolean;
   isFirstMonth: boolean;
 }

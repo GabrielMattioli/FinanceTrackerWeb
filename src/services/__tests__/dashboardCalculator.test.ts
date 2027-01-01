@@ -166,6 +166,7 @@ describe('computeDashboardMetrics', () => {
       currentSpent: 0,
       pending: 0,
       isPaid: true,
+      isAutoPaid: false,
       isManuallyPaid: true,
     });
 
@@ -202,11 +203,63 @@ describe('computeDashboardMetrics', () => {
       lastMonthAmount: 17.99,
       currentSpent: 0,
       currentRefunded: 9,
+      currentNet: 0,
+      lastMonthNet: 8.99,
       pending: 17.99,
       isPaid: false,
+      isAutoPaid: false,
     });
     // Month totals still net the refund against spending
     expect(result.totalExpense).toBe(-9);
+  });
+
+  it('nets refunds in the fixed expense cost without reopening a paid bill', () => {
+    const GYM_CAT = { id: 'cat-gym', name: 'Gym', color: '#ef4444', kind: 'essential' };
+    const gymTx = (id: string, date: string, amount: number) =>
+      makeTx({ id, date, amount, category_id: GYM_CAT.id, categories: GYM_CAT });
+    const november = [
+      gymTx('p1', '2026-11-03', -21.8),
+      gymTx('p2', '2026-11-17', -21.8),
+      gymTx('p3', '2026-11-02', -29.99),
+    ];
+    const compute = (transactions: DashboardTransactionInput[]) =>
+      computeDashboardMetrics({
+        transactions,
+        essentialCategories: [{ id: GYM_CAT.id, name: GYM_CAT.name, color: GYM_CAT.color }],
+        manuallyPaidCategoryIds: new Set(),
+        previousMonthBalance: 0,
+        minMonthlyMainIncome: 0,
+        expectedMonthlyIncomeSetting: 0,
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+        lastMonthStartDate: '2026-11-01',
+        lastMonthEndDate: '2026-11-30',
+      }).fixedExpenses[0];
+
+    const twoCharges = [
+      ...november,
+      gymTx('c1', '2026-12-01', -21.8),
+      gymTx('c2', '2026-12-01', -29.99),
+      gymTx('c3', '2026-12-03', 15),
+      gymTx('c4', '2026-12-15', -21.8),
+    ];
+    // Net (58.59) is below last month (73.59), but every charge arrived: still paid
+    expect(compute(twoCharges)).toMatchObject({
+      currentNet: 58.59,
+      lastMonthNet: 73.59,
+      pending: 0,
+      isPaid: true,
+      isAutoPaid: true,
+      isManuallyPaid: false,
+    });
+
+    expect(compute([...twoCharges, gymTx('c5', '2026-12-29', -21.8)])).toMatchObject({
+      currentSpent: 95.39,
+      currentRefunded: 15,
+      currentNet: 80.39,
+      lastMonthNet: 73.59,
+      isAutoPaid: true,
+    });
   });
 
   it('avoids floating-point precision drift across many decimal transactions', () => {
