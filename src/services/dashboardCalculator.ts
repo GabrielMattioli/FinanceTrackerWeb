@@ -108,17 +108,26 @@ export function computeDashboardMetrics(params: ComputeDashboardParams): Dashboa
   const categoryMap = new Map<string, { id: string; name: string; color: string; totalCents: number }>();
   const dailyMap = new Map<number, { day: number; totalCents: number; transactions: TransactionRow[] }>();
   const prevMonthDailyMap = new Map<number, { day: number; totalCents: number }>();
-  // Fixed expenses compare gross charges only. Money coming back into an essential
+  // Paid/pending compares gross charges only. Money coming back into an essential
   // category (e.g. someone paying their share of a shared plan) is tracked apart, so
-  // it never makes "spent" negative or hides the charge that is still to come.
+  // it never reopens a paid bill or hides the charge that is still to come. The net
+  // amounts are what the bill really cost.
   const essentialCatHistory = new Map<
     string,
-    { lastMonthCents: number; currentSpentCents: number; currentRefundedCents: number; name: string; color: string }
+    {
+      lastMonthCents: number;
+      lastMonthRefundedCents: number;
+      currentSpentCents: number;
+      currentRefundedCents: number;
+      name: string;
+      color: string;
+    }
   >();
 
   const essentialEntry = (cat: { id: string; name: string; color: string | null }) =>
     getOrCreate(essentialCatHistory, cat.id, () => ({
       lastMonthCents: 0,
+      lastMonthRefundedCents: 0,
       currentSpentCents: 0,
       currentRefundedCents: 0,
       name: cat.name,
@@ -146,8 +155,10 @@ export function computeDashboardMetrics(params: ComputeDashboardParams): Dashboa
       if (flow === 'expense') {
         getOrCreate(prevMonthDailyMap, day, () => ({ day, totalCents: 0 })).totalCents -= amountCents;
       }
-      if (cat && kind === 'essential' && amountCents < 0) {
-        essentialEntry(cat).lastMonthCents -= amountCents;
+      if (cat && kind === 'essential') {
+        const entry = essentialEntry(cat);
+        if (amountCents < 0) entry.lastMonthCents -= amountCents;
+        else entry.lastMonthRefundedCents += amountCents;
       }
     } else if (tx.date >= startDate && tx.date <= endDate) {
       addFlow(current, flow, amountCents);
@@ -214,14 +225,10 @@ export function computeDashboardMetrics(params: ComputeDashboardParams): Dashboa
   const fixedExpenses: FixedExpense[] = [];
 
   for (const [catId, data] of essentialCatHistory.entries()) {
-    let pendingCents = Math.max(0, data.lastMonthCents - data.currentSpentCents);
-    let isPaid = data.currentSpentCents >= data.lastMonthCents && data.lastMonthCents > 0;
+    const isAutoPaid = data.currentSpentCents >= data.lastMonthCents && data.lastMonthCents > 0;
     const isManuallyPaid = manuallyPaidCategoryIds.has(catId);
-
-    if (isManuallyPaid) {
-      pendingCents = 0;
-      isPaid = true;
-    }
+    const isPaid = isAutoPaid || isManuallyPaid;
+    const pendingCents = isPaid ? 0 : Math.max(0, data.lastMonthCents - data.currentSpentCents);
 
     expectedEssentialOutflowCents += pendingCents;
 
@@ -232,8 +239,11 @@ export function computeDashboardMetrics(params: ComputeDashboardParams): Dashboa
       lastMonthAmount: fromCents(data.lastMonthCents),
       currentSpent: fromCents(data.currentSpentCents),
       currentRefunded: fromCents(data.currentRefundedCents),
+      currentNet: fromCents(Math.max(0, data.currentSpentCents - data.currentRefundedCents)),
+      lastMonthNet: fromCents(Math.max(0, data.lastMonthCents - data.lastMonthRefundedCents)),
       pending: fromCents(pendingCents),
       isPaid,
+      isAutoPaid,
       isManuallyPaid,
       isFirstMonth: data.lastMonthCents === 0,
     });

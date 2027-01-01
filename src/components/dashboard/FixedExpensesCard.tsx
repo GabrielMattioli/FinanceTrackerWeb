@@ -14,11 +14,11 @@ function progressPct(expense: FixedExpense): number {
 
 function ExpenseStatus({ expense, money }: { expense: FixedExpense; money: (value: number) => string }) {
   if (expense.isPaid) {
-    const overspent = expense.lastMonthAmount > 0 && expense.currentSpent > expense.lastMonthAmount;
+    const overspent = expense.lastMonthAmount > 0 && expense.currentNet > expense.lastMonthNet;
     return (
       <span className="fixed-status fixed-status-paid">
         <ShieldCheck size={16} aria-hidden="true" /> Pago
-        {overspent && ` (+${money(expense.currentSpent - expense.lastMonthAmount)})`}
+        {overspent && ` (+${money(expense.currentNet - expense.lastMonthNet)})`}
       </span>
     );
   }
@@ -84,24 +84,43 @@ export default function FixedExpensesCard({
               </div>
               <div className="fixed-item-row">
                 <span>
-                  Gasto: {money(expense.currentSpent)}
-                  {expense.currentRefunded > 0 && <> · Recebido: {money(expense.currentRefunded)}</>}
+                  Gasto: {money(expense.currentNet)}
+                  {expense.currentRefunded > 0 && (
+                    <>
+                      {' '}
+                      · Cobrado: {money(expense.currentSpent)} · Recebido: {money(expense.currentRefunded)}
+                    </>
+                  )}
                 </span>
                 <div className="fixed-item-actions">
                   <ExpenseStatus expense={expense} money={money} />
-                  <button
-                    type="button"
-                    className={`fixed-toggle ${expense.isManuallyPaid ? 'is-paid' : ''}`}
-                    onClick={() => void handleToggle(expense)}
-                    disabled={loadingId === expense.id}
-                    aria-pressed={expense.isManuallyPaid}
-                    title={expense.isManuallyPaid ? 'Desmarcar pagamento manual' : 'Marcar como pago'}
-                    aria-label={
-                      expense.isManuallyPaid ? `Desmarcar ${expense.name} como paga` : `Marcar ${expense.name} como paga`
-                    }
-                  >
-                    {expense.isManuallyPaid ? <CheckCircle2 size={18} /> : <Circle size={18} />}
-                  </button>
+                  {expense.isAutoPaid ? (
+                    // The charges already prove it is paid, so there is nothing to toggle.
+                    <span
+                      className="fixed-toggle is-paid is-auto"
+                      role="img"
+                      title="Pagamento detectado automaticamente"
+                      aria-label={`${expense.name}: pagamento detectado automaticamente`}
+                    >
+                      <CheckCircle2 size={18} />
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`fixed-toggle ${expense.isManuallyPaid ? 'is-paid' : ''}`}
+                      onClick={() => void handleToggle(expense)}
+                      disabled={loadingId === expense.id}
+                      aria-pressed={expense.isManuallyPaid}
+                      title={expense.isManuallyPaid ? 'Desmarcar pagamento manual' : 'Marcar como pago'}
+                      aria-label={
+                        expense.isManuallyPaid
+                          ? `Desmarcar ${expense.name} como paga`
+                          : `Marcar ${expense.name} como paga`
+                      }
+                    >
+                      {expense.isManuallyPaid ? <CheckCircle2 size={18} /> : <Circle size={18} />}
+                    </button>
+                  )}
                 </div>
               </div>
               <div

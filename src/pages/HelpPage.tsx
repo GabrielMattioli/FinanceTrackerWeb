@@ -89,7 +89,8 @@ export default function HelpPage() {
               </li>
               <li>
                 <strong>Contas Fixas:</strong> Acompanha as categorias essenciais usando o gasto do mês anterior como
-                referência. Você pode marcar uma conta como paga manualmente.
+                referência. Valores recebidos na categoria são descontados do gasto. A conta é marcada como paga quando
+                as cobranças alcançam as do mês anterior, ou manualmente por você.
               </li>
               <li>
                 <strong>Saúde Financeira:</strong> Avalia automaticamente como está o seu mês projetando entradas
